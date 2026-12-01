@@ -68,7 +68,7 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks" android/local.properties
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: android-apk
           path: dist/Graft-*.apk
@@ -112,7 +112,7 @@ jobs:
           hdiutil create -volname "Graft $VERSION" -srcfolder dist/dmg -ov -format UDZO \
             "dist/Graft-$VERSION.dmg"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-dmg
           path: dist/Graft-*.dmg
