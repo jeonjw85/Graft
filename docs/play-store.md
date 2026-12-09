@@ -13,6 +13,8 @@ Keep that file and its password backed up: losing it means losing the ability to
 - [ ] Upload `dist/Graft-0.1.5.aab` (versionCode 6, versionName 0.1.5). 0.1.4 declared
       `android.hardware.wifi` as required (via the unused multicast permission), which hid the app
       from Wi-Fi-less devices on Play.
+- [ ] Upload `dist/Graft-0.2.2.aab` (versionCode 9, versionName 0.2.2). Adds the in-app Mac app
+      download card and fixes link startup on Android 14+ and Files list keys.
 - [x] Store listing assets in `release/store/`:
       - `icon-512.png` — 512×512, 32-bit PNG, no transparency
       - `feature-1024x500.png` — 1024×500, no transparency, content inside the safe area
@@ -131,4 +133,8 @@ Graft 테스트에 초대합니다. Mac과 안드로이드 폰 사이에서 파�
    track.
 4. Publish the GitHub release with the DMG, APK, AAB, and `SHA256SUMS`, using the notes file (Play
    and GitHub both read it).
-5. Add the Korean and English release notes to the Play track ("What's new").
+5. Add the Korean and English release notes to the Play track ("What's new"). For 0.2.2:
+   - English: "The phone app now explains that the free Mac app is required, with download and
+     setup links. Also fixes link startup on Android 14+ and duplicate rows in the Files tab."
+   - Korean: "휴대폰 앱만 설치해도 맥 앱이 필요하다는 안내와 다운로드·설치 링크가 표시됩니다. 안드로이드
+     14 이상에서 연결이 시작되지 않던 문제와 파일 탭의 중복 항목도 고쳤습니다."
