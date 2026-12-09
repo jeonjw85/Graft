@@ -19,7 +19,8 @@ Keep that file and its password backed up: losing it means losing the ability to
       - `01-files.png`, `02-connection.png`, `03-alerts.png`, `04-settings.png` — 1080×2400 captures
         of the real app
       - `icon-1024.png` — unused master for the app bundle
-- [ ] Store listing text: title (`Graft — Mac & Android Link`), short and full description
+- [ ] Store listing text: title (`Graft — Mac & Android Link`), short and full description. The full
+      description states that the free Mac app is required and where to download it.
 - [x] Privacy policy URL: https://jjw.kr/policy/graft (published 2026-11-17). The Korean page is
       the one Play links to; `docs/privacy.md` keeps the English source in this repository.
 - [ ] Data safety form: "No data collected", "No data shared". All traffic is on the local network.
@@ -49,6 +50,9 @@ Full description:
 
 > Graft connects your Mac and Android phone directly over your local network. There is no account, no
 > cloud, and no relay.
+>
+> The phone app needs the free Mac app. Install it once on the same Wi-Fi from
+> github.com/jeonjw85/Graft/releases, then pair by scanning the QR code shown in the Mac menu bar.
 >
 > - Pair once by QR code, or by a six-digit code with the Mac's fingerprint.
 > - Send files both ways with resume and integrity checks.

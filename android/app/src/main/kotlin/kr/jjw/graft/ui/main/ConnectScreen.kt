@@ -227,6 +227,10 @@ fun ConnectScreen(
             }
         }
 
+        if (!paired) {
+            MacSetupCard()
+        }
+
         if (state.lastClipboard != null) {
             SettingsGroup {
                 SettingsRow(

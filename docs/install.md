@@ -2,6 +2,10 @@
 
 Graft runs on a Mac and an Android phone on the same Wi-Fi network. Nothing leaves that network.
 
+New to Graft? Start with the step-by-step walkthrough:
+[English](mac-setup.md) · [한국어](mac-setup.ko.md). The rest of this page is the condensed
+technical reference.
+
 ## Requirements
 
 | Side | Minimum |

@@ -55,7 +55,9 @@ brew upgrade --cask graft
 
 Download the latest build from the [releases page](https://github.com/jeonjw85/Graft/releases):
 `Graft-<version>.dmg` for macOS, `Graft-<version>.apk` for Android. `SHA256SUMS` sits beside them.
-[`docs/install.md`](docs/install.md) has the first-launch steps for the ad-hoc signed Mac build.
+New to Graft? [`docs/mac-setup.md`](docs/mac-setup.md) walks through the Mac install, first launch,
+and pairing ([한국어](docs/mac-setup.ko.md)). [`docs/install.md`](docs/install.md) is the shorter
+technical reference, including the first-launch steps for the ad-hoc signed Mac build.
 
 To build from source instead:
 

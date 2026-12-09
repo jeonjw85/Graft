@@ -35,6 +35,19 @@
     <string name="action_copy_last_clipboard">Copy last clipboard</string>
     <string name="privacy_lan_footer">Everything stays on your Wi-Fi. No account, no cloud.</string>
 
+    <!-- Getting the Mac app -->
+    <string name="mac_setup_title">Get Graft for your Mac</string>
+    <string name="mac_setup_desc">The phone cannot connect on its own. Install the free Mac app once on the same Wi-Fi.</string>
+    <string name="mac_setup_step_download">1. Download the Graft DMG on your Mac.</string>
+    <string name="mac_setup_step_install">2. Open it and drag Graft into Applications.</string>
+    <string name="mac_setup_step_pair">3. Open Graft from the menu bar and choose Pair a phone.</string>
+    <string name="mac_setup_first_launch">On the first launch macOS blocks the unsigned app. Allow it in System Settings → Privacy &amp; Security → Open Anyway.</string>
+    <string name="action_download_for_mac">Download for Mac</string>
+    <string name="mac_setup_download_supporting">Free download for Apple Silicon Macs</string>
+    <string name="action_mac_setup_guide">Full setup guide</string>
+    <string name="mac_setup_guide_supporting">Install, first launch, and pairing</string>
+    <string name="mac_setup_open_failed">No browser found to open the link.</string>
+
     <!-- Files screen -->
     <string name="files_title">Files</string>
     <string name="files_in_progress">In progress</string>
@@ -86,6 +99,8 @@
     <string name="action_get_started">Get started</string>
     <string name="action_continue">Continue</string>
     <string name="onboarding_welcome_desc">Connect this phone to your Mac over the same Wi-Fi. No account, no cloud.</string>
+    <string name="onboarding_mac_hint">You also need Graft on your Mac.</string>
+    <string name="onboarding_mac_hint_action">Where to get it</string>
     <string name="onboarding_notifications_granted">Notification access is on. Pick which apps to forward later in the Alerts tab.</string>
     <string name="onboarding_notifications_prompt">Grant notification access to show phone alerts on your Mac. Everything else works without it.</string>
     <string name="action_open_notification_access">Open notification access</string>

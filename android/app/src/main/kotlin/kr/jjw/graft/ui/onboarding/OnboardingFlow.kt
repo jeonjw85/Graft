@@ -3,10 +3,12 @@ package kr.jjw.graft.ui.onboarding
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,14 +29,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.unit.dp
 import kr.jjw.graft.R
 import kr.jjw.graft.notifications.NotificationAccess
+import kr.jjw.graft.ui.MacSetupLinks
 import kr.jjw.graft.ui.OnboardingStep
 import kr.jjw.graft.ui.OnboardingViewModel
+import kr.jjw.graft.ui.openWebLink
 import kr.jjw.graft.ui.theme.GraftPalette
 import kr.jjw.graft.ui.theme.GraftSpacing
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -148,6 +153,9 @@ private fun primaryActionLabelRes(step: OnboardingStep): Int? = when (step) {
 
 @Composable
 private fun WelcomeStep() {
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val openFailed = stringResource(R.string.mac_setup_open_failed)
     Spacer(Modifier.height(GraftSpacing.xl))
     Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
     Text(
@@ -155,6 +163,24 @@ private fun WelcomeStep() {
         style = MaterialTheme.typography.bodyLarge,
         color = GraftPalette.onSurfaceVariant,
     )
+    // The phone app is useless without the Mac half; say so before the user reaches the scanner.
+    Text(
+        stringResource(R.string.onboarding_mac_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = GraftPalette.onSurfaceVariant,
+        modifier = Modifier.padding(top = GraftSpacing.m),
+    )
+    TextButton(
+        onClick = {
+            val url = MacSetupLinks.guideUrl(configuration.locales[0].toLanguageTag())
+            if (!openWebLink(context, url)) {
+                Toast.makeText(context, openFailed, Toast.LENGTH_SHORT).show()
+            }
+        },
+        contentPadding = PaddingValues(0.dp),
+    ) {
+        Text(stringResource(R.string.onboarding_mac_hint_action))
+    }
 }
 
 private fun canPostNotifications(context: android.content.Context): Boolean =
