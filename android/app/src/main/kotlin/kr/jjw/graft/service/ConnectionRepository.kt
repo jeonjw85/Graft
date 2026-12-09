@@ -226,7 +226,7 @@ object ConnectionRepository {
     private fun mergeHistory(vararg lists: List<TransferRecord>): List<TransferRecord> =
         lists.flatMap { it }
             .sortedByDescending { it.finishedAtMillis }
-            .distinctBy { Triple(it.id, it.name, it.direction) }
+            .distinctBy { it.identity }
             .take(TRANSFER_HISTORY_LIMIT)
 
     private fun onMessage(envelope: Envelope) {

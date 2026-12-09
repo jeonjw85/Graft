@@ -121,6 +121,39 @@ class FilesScreenStateTest {
     }
 
     @Test
+    fun `recent rows have unique list keys when a session reuses an id`() {
+        // A restart restarts transfer ids, so two different files can share one.
+        val history = listOf(
+            record(1u, name = "today.pdf"),
+            record(1u, name = "yesterday.jpg"),
+            record(2u, name = "today.pdf"),
+        )
+
+        val state = FilesScreenRules.from(emptyMap(), history)
+        val keys = state.recent.map { it.identity.listKey }
+
+        assertEquals(state.recent.size, keys.distinct().size)
+    }
+
+    @Test
+    fun `a retry of the same file is one row, not two`() {
+        val history = TransferHistory(clock = { 1_000 })
+        history.record(1u, "photo.jpg", 10, TransferDirection.receive, null, "content://downloads/1")
+        history.record(1u, "photo.jpg", 10, TransferDirection.receive, null, "content://downloads/2")
+
+        assertEquals(1, history.list.size)
+    }
+
+    @Test
+    fun `the same id for another file keeps both rows`() {
+        val history = TransferHistory(clock = { 1_000 })
+        history.record(1u, "today.pdf", 10, TransferDirection.receive, null, "content://downloads/1")
+        history.record(1u, "yesterday.jpg", 20, TransferDirection.receive, null, "content://downloads/2")
+
+        assertEquals(listOf("yesterday.jpg", "today.pdf"), history.list.map { it.name })
+    }
+
+    @Test
     fun `sizes use binary units`() {
         assertEquals("0 B", FilesScreenRules.formatSize(0))
         assertEquals("999 B", FilesScreenRules.formatSize(999))

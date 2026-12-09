@@ -11,6 +11,28 @@ enum class TransferOutcome {
     Failed,
 }
 
+/**
+ * What makes one transfer distinct from another, as a single comparable key.
+ *
+ * Transfer ids restart at 1 with every session, so the id alone is not unique: a retry is the same
+ * id *and* the same file in the same direction, while a different file may reuse the id. History
+ * deduplication and the Files list keys both match on this, so they must share one definition.
+ */
+data class TransferIdentity(
+    val id: UInt,
+    val name: String,
+    val direction: TransferDirection,
+) {
+    /**
+     * A Bundle-safe key for Compose lists.
+     *
+     * `items(key = ...)` only accepts types that can be stored in a Bundle, so the identity itself
+     * cannot be the key. The id is numeric and the direction is one of two fixed names, so joining
+     * them with the free-form file name last stays unambiguous.
+     */
+    val listKey: String get() = "$id:${direction.name}:$name"
+}
+
 /** One finished transfer, as the Files tab shows it. */
 data class TransferRecord(
     val id: UInt,
@@ -24,6 +46,9 @@ data class TransferRecord(
 ) {
     /** A receive whose file another app can open; an app-private path cannot be handed over. */
     val canOpen: Boolean get() = destination != null && destination.startsWith("content://")
+
+    /** See [TransferIdentity]: ids are only unique per session. */
+    val identity: TransferIdentity get() = TransferIdentity(id, name, direction)
 }
 
 /**
@@ -51,7 +76,8 @@ class TransferHistory(
     ): TransferRecord {
         // Ids restart with every session, so a retry is the same id *and* the same file in the same
         // direction; a different file reusing the id keeps its own row.
-        rows.removeAll { it.id == id && it.name == name && it.direction == direction }
+        val identity = TransferIdentity(id, name, direction)
+        rows.removeAll { it.identity == identity }
 
         val row = TransferRecord(
             id = id,

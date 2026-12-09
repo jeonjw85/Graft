@@ -55,6 +55,7 @@ import kr.jjw.graft.files.TransferProgress
 import kr.jjw.graft.service.ConnectionRepository
 import kr.jjw.graft.service.ConnectionService
 import kr.jjw.graft.service.TRANSFER_HISTORY_LIMIT
+import kr.jjw.graft.service.TransferIdentity
 import kr.jjw.graft.service.TransferOutcome
 import kr.jjw.graft.service.TransferRecord
 import kr.jjw.graft.ui.components.EmptyState
@@ -153,10 +154,10 @@ object FilesScreenRules {
         history: List<TransferRecord>,
     ): FilesScreenState {
         // Match on the whole transfer, not the id: ids are only unique per session.
-        val finished = history.map { Triple(it.id, it.name, it.direction) }.toSet()
+        val finished = history.map { it.identity }.toSet()
         return FilesScreenState(
             active = transfers.filter { (id, progress) ->
-                Triple(id, progress.name, progress.direction) !in finished
+                TransferIdentity(id, progress.name, progress.direction) !in finished
             }
                 .entries
                 .sortedBy { it.key }
@@ -362,7 +363,7 @@ fun FilesScreen(modifier: Modifier = Modifier) {
                     )
                 }
             } else {
-                items(screen.recent, key = { it.id.toString() }) { record ->
+                items(screen.recent, key = { it.identity.listKey }) { record ->
                     val openable = FilesScreenRules.canOpen(record.destination)
                     val noAppMessage = stringResource(R.string.files_no_app_can_open)
                     SettingsGroup {
