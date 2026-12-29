@@ -21,8 +21,8 @@ android {
         applicationId = "kr.jjw.graft"
         minSdk = 29
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.2.2"
+        versionCode = 10
+        versionName = "0.3.0"
     }
 
     signingConfigs {
