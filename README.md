@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/jeonjw85/Graft/releases/latest">
-    <img src="https://img.shields.io/badge/release-v0.2.2-0E1116?style=flat-square" alt="Latest release">
+    <img src="https://img.shields.io/badge/release-v0.3.0-0E1116?style=flat-square" alt="Latest release">
   </a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Android-0E1116?style=flat-square" alt="Platforms">
   <img src="https://img.shields.io/badge/network-LAN%20only-35C46B?style=flat-square" alt="LAN only">
