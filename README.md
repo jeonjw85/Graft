@@ -1,8 +1,34 @@
-# Graft
+<p align="center">
+  <img src="release/store/icon-512.png" width="112" alt="Graft icon">
+</p>
 
-Graft connects a Mac and an Android phone on the same Wi-Fi network. You can move files between them, share clipboard text and images, and see phone notifications on the Mac. All traffic stays on the local network.
+<h1 align="center">Graft</h1>
 
-**Current release:** v0.2.2. Download the DMG or APK from the [releases page](https://github.com/jeonjw85/Graft/releases).
+<p align="center">
+  Move files, clipboard text, and phone notifications between a Mac and an Android phone on the same Wi-Fi.
+</p>
+
+<p align="center">
+  <a href="https://github.com/jeonjw85/Graft/releases/latest">
+    <img src="https://img.shields.io/badge/release-v0.2.2-0E1116?style=flat-square" alt="Latest release">
+  </a>
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Android-0E1116?style=flat-square" alt="Platforms">
+  <img src="https://img.shields.io/badge/network-LAN%20only-35C46B?style=flat-square" alt="LAN only">
+  <img src="https://img.shields.io/badge/license-MIT-5B8CFF?style=flat-square" alt="MIT license">
+</p>
+
+<p align="center">
+  <a href="https://github.com/jeonjw85/Graft/releases/latest">
+    <img src="https://img.shields.io/badge/Download-macOS%20DMG-151A21?style=flat-square&logo=apple&logoColor=white" alt="Download for macOS">
+  </a>
+  <a href="https://github.com/jeonjw85/Graft/releases/latest">
+    <img src="https://img.shields.io/badge/Download-Android%20APK-151A21?style=flat-square&logo=android&logoColor=white" alt="Download for Android">
+  </a>
+</p>
+
+---
+
+Graft connects a Mac and an Android phone directly over the local network. There are no accounts, cloud services, or analytics. Files, clipboard contents, and notification data stay between your devices.
 
 ## Features
 
@@ -23,9 +49,15 @@ Graft does not forward Mac notifications to Android. macOS has no public API for
 
 ## The apps
 
-On macOS, Graft lives in the menu bar. The popover shows the link state, phone battery, and quick actions such as pairing, sending files or folders, sending clipboard text or images, ringing the phone, and cancelling active transfers. Pairing and settings open in separate windows. Settings covers notifications, clipboard behavior, transfer history, the receive folder, and the certificate fingerprint. Closing the pairing window cancels the pending offer.
+### macOS
 
-On Android, a paired app opens to three tabs:
+Graft lives in the menu bar. The popover shows the link state, phone battery, and quick actions such as pairing, sending files or folders, sending clipboard text or images, ringing the phone, and cancelling active transfers.
+
+Pairing and settings open in their own windows. Settings covers notifications, clipboard behavior, transfer history, the receive folder, and the certificate fingerprint. Closing the pairing window cancels the pending offer.
+
+### Android
+
+A paired app opens to three tabs:
 
 - **Connection**: link status, pairing, sending files, and sending clipboard text
 - **Files**: active transfers, recent history with direction filters, image thumbnails, and file opening
@@ -33,7 +65,7 @@ On Android, a paired app opens to three tabs:
 
 Other entry points include the Android Share Sheet, the Quick Settings tile, and notification actions. Received files go to `Download/Graft`. If Android does not allow the MediaStore insert, Graft keeps the file in app storage and labels the row accordingly.
 
-Both apps use a dark interface and follow the system language (English or Korean). The Android app also includes a wide-screen layout for tablets and foldables.
+Both apps use a dark interface and follow the system language (English or Korean). The Android app includes a wide-screen layout for tablets and foldables.
 
 ## How it works
 
@@ -43,7 +75,7 @@ Both apps use a dark interface and follow the system language (English or Korean
 4. On Android, scan the QR code. If the camera is unavailable, enter the six-digit code, fingerprint prefix, and Mac IP address instead.
 5. Once paired, use the tabs, Share Sheet, or Quick Settings tile. The app reconnects on its own while the service is running.
 
-Graft uses TLS 1.3 with pinned certificates over the local network. There are no accounts, cloud services, or analytics. Clipboard and notification contents are not written to disk.
+Graft uses TLS 1.3 with pinned certificates over the local network. Clipboard and notification contents are not written to disk.
 
 ## Requirements
 
@@ -117,6 +149,7 @@ docs/       Protocol, permissions, threat model, roadmap, testing notes
 - [Threat model](docs/threat-model.md)
 - [Testing guide](docs/testing.md)
 - [Roadmap](docs/roadmap.md)
+- [Release notes](docs/release-notes)
 
 ## Contributing
 
