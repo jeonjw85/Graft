@@ -13,6 +13,7 @@ private data class StoredRecord(
     val direction: String,
     val outcome: String,
     val reason: String,
+    val failureKind: String? = null,
     val destination: String? = null,
     val finishedAtMillis: Long,
 )
@@ -56,6 +57,9 @@ class TransferHistoryStore(
         direction = if (direction == TransferDirection.send.name) TransferDirection.send else TransferDirection.receive,
         outcome = if (outcome == TransferOutcome.Failed.name) TransferOutcome.Failed else TransferOutcome.Completed,
         reason = reason,
+        failureKind = failureKind
+            ?.let { name -> runCatching { kr.jjw.graft.files.TransferFailureKind.valueOf(name) }.getOrNull() }
+            ?: if (outcome == TransferOutcome.Failed.name) TransferHistory.legacyKindFor(reason) else null,
         destination = destination,
         finishedAtMillis = finishedAtMillis,
     )
@@ -67,6 +71,7 @@ class TransferHistoryStore(
         direction = direction.name,
         outcome = outcome.name,
         reason = reason,
+        failureKind = failureKind?.name,
         destination = destination,
         finishedAtMillis = finishedAtMillis,
     )

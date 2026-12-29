@@ -16,6 +16,13 @@ data class ManualPairing(
     )
 }
 
+/** Why typed pairing values were refused, so the screen can show a localized message. */
+enum class ManualPairingError {
+    INVALID_CODE,
+    INVALID_FINGERPRINT,
+    MISSING_HOST,
+}
+
 /** Validation for the manual pairing form, kept free of Android types so it is unit testable. */
 object ManualPairingRules {
     const val PREFIX_LENGTH = 8
@@ -23,23 +30,23 @@ object ManualPairingRules {
 
     sealed interface Result {
         data class Valid(val pairing: ManualPairing) : Result
-        data class Invalid(val message: String) : Result
+        data class Invalid(val error: ManualPairingError) : Result
     }
 
     fun validate(code: String, prefix: String, host: String, port: String): Result {
         val trimmedCode = code.trim()
         if (trimmedCode.length != 6 || !trimmedCode.all { it.isDigit() }) {
-            return Result.Invalid("Enter the six-digit code shown on your Mac")
+            return Result.Invalid(ManualPairingError.INVALID_CODE)
         }
 
         val trimmedPrefix = prefix.trim()
         if (trimmedPrefix.length != PREFIX_LENGTH || !trimmedPrefix.all { isBase64Url(it) }) {
-            return Result.Invalid("Enter the eight-character fingerprint shown on your Mac")
+            return Result.Invalid(ManualPairingError.INVALID_FINGERPRINT)
         }
 
         val trimmedHost = host.trim()
         if (trimmedHost.isEmpty()) {
-            return Result.Invalid("Enter your Mac's IP address")
+            return Result.Invalid(ManualPairingError.MISSING_HOST)
         }
 
         val portNumber = port.trim().toIntOrNull()

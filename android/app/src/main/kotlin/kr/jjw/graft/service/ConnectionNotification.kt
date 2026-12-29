@@ -1,29 +1,28 @@
 package kr.jjw.graft.service
 
-/** What the ongoing notification should say, kept free of Android types so it can be tested. */
+/** What the ongoing connection notice is about, without any Android resources. */
+sealed interface ConnectionNotice {
+    data object Starting : ConnectionNotice
+    data object NotPaired : ConnectionNotice
+    data class Reconnecting(val seconds: Long) : ConnectionNotice
+    data class FoundMac(val host: String) : ConnectionNotice
+    data class Connected(val peerName: String?) : ConnectionNotice
+    data class Sending(val peerName: String?) : ConnectionNotice
+    data object Disconnected : ConnectionNotice
+}
+
+/** Flags for the ongoing notification, kept free of Android types so they are testable. */
 data class ConnectionNotificationState(
-    val text: String,
     val ongoing: Boolean,
     val alertOnce: Boolean,
 ) {
     companion object {
         /**
-         * A connected link is worth one quiet line; a retry is worth a countdown; a stopped link is
-         * not worth pinning at all, so the user can dismiss it.
+         * A live or retrying link stays pinned; a stopped link is dismissible and should not re-alert.
          */
-        fun forStatus(status: String, peerName: String?, transferring: Boolean): ConnectionNotificationState {
-            val text = when {
-                transferring && peerName != null -> "Sending to $peerName"
-                transferring -> "Sending"
-                status == "Connected" -> peerName ?: "Connected"
-                status == "Disconnected" -> "Disconnected"
-                else -> status
-            }
-            return ConnectionNotificationState(
-                text = text,
-                ongoing = status != "Disconnected",
-                alertOnce = status == "Disconnected",
-            )
+        fun forNotice(notice: ConnectionNotice): ConnectionNotificationState = when (notice) {
+            ConnectionNotice.Disconnected -> ConnectionNotificationState(ongoing = false, alertOnce = true)
+            else -> ConnectionNotificationState(ongoing = true, alertOnce = false)
         }
     }
 }

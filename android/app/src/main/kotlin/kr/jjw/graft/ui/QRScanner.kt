@@ -5,16 +5,26 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,13 +34,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kr.jjw.graft.R
+import kr.jjw.graft.ui.theme.GraftIcons
+import kr.jjw.graft.ui.theme.GraftPalette
+import kr.jjw.graft.ui.theme.GraftShapes
+import kr.jjw.graft.ui.theme.GraftSpacing
 
 /**
  * Camera preview that decodes the pairing QR code.
@@ -70,9 +89,11 @@ fun QRScanner(
                 PackageManager.PERMISSION_GRANTED
         )
     }
-    var bindError by remember { mutableStateOf<String?>(null) }
+    var bindError by remember { mutableStateOf(false) }
     var asked by remember { mutableStateOf(false) }
     var canAskAgain by remember { mutableStateOf(true) }
+    var camera by remember { mutableStateOf<Camera?>(null) }
+    var torchOn by remember { mutableStateOf(false) }
 
     val activity = remember(context) { context.findActivity() }
 
@@ -106,21 +127,22 @@ fun QRScanner(
     if (state != CameraPermissionState.Granted) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                if (state == CameraPermissionState.Blocked) {
-                    "Camera access is blocked. Allow it in Settings to scan the QR code, or type " +
-                        "the values below."
-                } else {
-                    "Allow camera access to scan the QR code, or use the values below."
-                },
-                style = MaterialTheme.typography.bodySmall,
+                stringResource(
+                    if (state == CameraPermissionState.Blocked) {
+                        R.string.qr_camera_blocked
+                    } else {
+                        R.string.qr_camera_ask
+                    }
+                ),
+                style = MaterialTheme.typography.bodyMedium,
             )
             if (state == CameraPermissionState.Askable) {
                 Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }) {
-                    Text("Allow camera")
+                    Text(stringResource(R.string.qr_allow_camera))
                 }
             } else {
                 Button(onClick = { context.openAppSettings() }) {
-                    Text("Open settings")
+                    Text(stringResource(R.string.qr_open_settings))
                 }
             }
         }
@@ -128,19 +150,55 @@ fun QRScanner(
     }
 
     val analyzer = remember { QRAnalyzer(onResult = onScanned) }
-    val previewView = remember { PreviewView(context) }
+    val previewView = remember {
+        PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
+    }
 
-    AndroidView(
-        factory = { previewView },
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(240.dp),
-    )
+            .height(240.dp)
+            .clip(GraftShapes.cardLarge)
+            .background(GraftPalette.surfaceVariant),
+    ) {
+        AndroidView(
+            factory = { previewView },
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(148.dp)
+                .border(2.dp, GraftPalette.primary, GraftShapes.dialog),
+        )
+        if (camera?.cameraInfo?.hasFlashUnit() == true) {
+            IconButton(
+                onClick = {
+                    val next = !torchOn
+                    torchOn = next
+                    camera?.cameraControl?.enableTorch(next)
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(GraftSpacing.s)
+                    .background(Color.Black.copy(alpha = 0.45f), CircleShape),
+            ) {
+                Icon(
+                    imageVector = GraftIcons.Flash,
+                    contentDescription = stringResource(
+                        if (torchOn) R.string.qr_torch_off else R.string.qr_torch_on
+                    ),
+                    tint = if (torchOn) GraftPalette.primary else GraftPalette.onSurface,
+                )
+            }
+        }
+    }
 
     DisposableEffect(previewView, lifecycleOwner) {
         val providerFuture = ProcessCameraProvider.getInstance(context)
         val executor = ContextCompat.getMainExecutor(context)
         var provider: ProcessCameraProvider? = null
+        var boundCamera: Camera? = null
 
         providerFuture.addListener({
             try {
@@ -156,28 +214,35 @@ fun QRScanner(
                     .also { it.setAnalyzer(executor, analyzer) }
 
                 cameraProvider.unbindAll()
-                cameraProvider.bindToLifecycle(
+                boundCamera = cameraProvider.bindToLifecycle(
                     lifecycleOwner,
                     CameraSelector.DEFAULT_BACK_CAMERA,
                     preview,
                     analysis,
                 )
-                bindError = null
+                camera = boundCamera
+                bindError = false
             } catch (error: Exception) {
                 // No camera or the lens is in use: fall back to the typed values.
                 analyzer.enabled = false
-                bindError = "The camera is unavailable. Use the values below."
+                bindError = true
+                camera = null
                 onPermissionDenied()
             }
         }, executor)
 
         onDispose {
             analyzer.enabled = false
+            boundCamera?.cameraControl?.enableTorch(false)
             provider?.unbindAll()
         }
     }
 
-    bindError?.let {
-        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    if (bindError) {
+        Text(
+            stringResource(R.string.qr_camera_unavailable),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+        )
     }
 }

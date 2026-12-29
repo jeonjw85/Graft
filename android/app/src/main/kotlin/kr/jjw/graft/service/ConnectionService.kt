@@ -90,7 +90,7 @@ class ConnectionService : Service() {
             File(cacheDir, "outgoing").listFiles()?.forEach { it.delete() }
         }
         networkMonitor = NetworkMonitor(this) { wake.trySend(Unit) }.also { it.start() }
-        startForeground(NOTIFICATION_ID, buildNotification("Starting…"))
+        startForeground(NOTIFICATION_ID, buildNotification(ConnectionNotice.Starting))
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -182,7 +182,7 @@ class ConnectionService : Service() {
         }
         if (copied.isFailure) {
             target.delete()
-            ConnectionRepository.onOutgoingFileResult(false, "Could not read the file")
+            ConnectionRepository.onOutgoingFileResult(false, UserMessage.Local(LocalMessage.COULD_NOT_READ_FILE))
             return@withContext
         }
 
@@ -198,7 +198,7 @@ class ConnectionService : Service() {
         ) {
             if (!isPaired(this@ConnectionService)) {
                 target.delete()
-                ConnectionRepository.onOutgoingFileResult(false, "Connect to your Mac first")
+                ConnectionRepository.onOutgoingFileResult(false, UserMessage.Local(LocalMessage.CONNECT_TO_MAC_FIRST))
                 return@withContext
             }
             // Paired but still connecting (e.g., cold start from the Share Sheet): queue until hello.ok.
@@ -228,7 +228,7 @@ class ConnectionService : Service() {
         if (offered.isFailure) {
             outgoingTempFiles.entries.removeIf { it.value == target }
             target.delete()
-            ConnectionRepository.onOutgoingFileResult(false, "Could not start the transfer")
+            ConnectionRepository.onOutgoingFileResult(false, UserMessage.Local(LocalMessage.COULD_NOT_START_TRANSFER))
         } else {
             ConnectionRepository.onTransferProgress(sessionCoordinator.progressSnapshot())
             ConnectionRepository.onOutgoingFileResult(true, null)
@@ -301,7 +301,7 @@ class ConnectionService : Service() {
         connectJob = scope.launch {
             var offer = loadPairingOffer() ?: run {
                 ConnectionRepository.reset()
-                updateNotification("Not paired")
+                updateNotification(ConnectionNotice.NotPaired)
                 return@launch
             }
 
@@ -312,7 +312,7 @@ class ConnectionService : Service() {
                 retryAttempt += 1
                 val waitMillis = backoffMillis(retryAttempt)
                 ConnectionRepository.onEvent(ConnectionEvent.Closed(TransportCloseReason.NETWORK))
-                updateNotification("Reconnecting in ${waitMillis / 1000}s")
+                updateNotification(ConnectionNotice.Reconnecting(waitMillis / 1000))
 
                 // Use an address found by a background probe. The probe itself must never block
                 // this loop: some devices' NSD blocks its caller when mDNS is filtered.
@@ -322,7 +322,7 @@ class ConnectionService : Service() {
                         offer = offer.copy(host = found.host, port = found.port)
                         saveOfferAddress(offer)
                         retryAttempt = 0
-                        updateNotification("Found your Mac at ${found.host}")
+                        updateNotification(ConnectionNotice.FoundMac(found.host))
                     }
                 }
                 startDiscoveryProbe(offer)
@@ -494,7 +494,7 @@ class ConnectionService : Service() {
                             flushPendingShares(sessionClient, sessionCoordinator)
                             registerBatteryMonitor(sessionClient)
                             stored?.let { ConnectionRepository.onPeerPaired(it.name) }
-                            updateNotification(stored?.name ?: "Connected", connected = true)
+                            updateNotification(ConnectionNotice.Connected(stored?.name), connected = true)
                         }
 
                         "device.ring" -> {
@@ -669,7 +669,7 @@ class ConnectionService : Service() {
         client = null
         coordinator = null
         ConnectionRepository.onStopped()
-        updateNotification("Disconnected")
+        updateNotification(ConnectionNotice.Disconnected)
     }
 
     /**
@@ -769,11 +769,11 @@ class ConnectionService : Service() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Connection",
+            getString(kr.jjw.graft.R.string.notification_channel_name),
             // A permanent link indicator must never make a sound or pop up.
             NotificationManager.IMPORTANCE_MIN,
         ).apply {
-            description = "Shows that Graft is connected to your Mac"
+            description = getString(kr.jjw.graft.R.string.notification_channel_description)
             setShowBadge(false)
             enableVibration(false)
             setSound(null, null)
@@ -781,17 +781,32 @@ class ConnectionService : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
-    private fun buildNotification(text: String, connected: Boolean = false): Notification {
+    private fun notificationText(notice: ConnectionNotice): String = when (notice) {
+        ConnectionNotice.Starting -> getString(kr.jjw.graft.R.string.notification_starting)
+        ConnectionNotice.NotPaired -> getString(kr.jjw.graft.R.string.notification_not_paired)
+        is ConnectionNotice.Reconnecting ->
+            getString(kr.jjw.graft.R.string.notification_reconnecting, notice.seconds)
+        is ConnectionNotice.FoundMac ->
+            getString(kr.jjw.graft.R.string.notification_found_mac, notice.host)
+        is ConnectionNotice.Connected ->
+            notice.peerName ?: getString(kr.jjw.graft.R.string.notification_connected)
+        is ConnectionNotice.Sending -> notice.peerName?.let {
+            getString(kr.jjw.graft.R.string.notification_sending_to, it)
+        } ?: getString(kr.jjw.graft.R.string.notification_sending)
+        ConnectionNotice.Disconnected -> getString(kr.jjw.graft.R.string.notification_disconnected)
+    }
+
+    private fun buildNotification(notice: ConnectionNotice, connected: Boolean = false): Notification {
         val open = PendingIntent.getActivity(
             this,
             0,
             Intent(this, GraftActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val state = ConnectionNotificationState.forStatus(text, null, transferring = false)
+        val state = ConnectionNotificationState.forNotice(notice)
         val builder = Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle("Graft")
-            .setContentText(state.text)
+            .setContentTitle(getString(kr.jjw.graft.R.string.app_name))
+            .setContentText(notificationText(notice))
             .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
             .setContentIntent(open)
             .setOngoing(state.ongoing)
@@ -815,9 +830,9 @@ class ConnectionService : Service() {
         return builder.build()
     }
 
-    private fun updateNotification(text: String, connected: Boolean = false) {
+    private fun updateNotification(notice: ConnectionNotice, connected: Boolean = false) {
         getSystemService(NotificationManager::class.java)
-            .notify(NOTIFICATION_ID, buildNotification(text, connected = connected))
+            .notify(NOTIFICATION_ID, buildNotification(notice, connected = connected))
     }
 
     private enum class Outcome { RETRY, STOP }
@@ -954,11 +969,17 @@ class ConnectionService : Service() {
 
         /** Sends the given clipboard text; the caller reads the clipboard while it has focus. */
         /** Sends clipboard text and returns a user-facing reason when it could not be sent. */
-        fun sendClipboard(text: String?): String? {
-            val service = instance ?: return "Connect to your Mac first"
-            val client = service.client ?: return "Connect to your Mac first"
+        fun sendClipboard(text: String?): UserMessage? {
+            val service = instance ?: return UserMessage.Local(LocalMessage.CONNECT_TO_MAC_FIRST)
+            val client = service.client ?: return UserMessage.Local(LocalMessage.CONNECT_TO_MAC_FIRST)
             val envelope = service.clipboard.outgoing(text)
-                ?: return service.clipboard.error() ?: "Clipboard has no text to send"
+                ?: return when (service.clipboard.error()) {
+                    kr.jjw.graft.clipboard.ClipboardError.EMPTY_TEXT, null ->
+                        UserMessage.Local(LocalMessage.CLIPBOARD_EMPTY)
+                    kr.jjw.graft.clipboard.ClipboardError.TOO_LARGE_SEND,
+                    kr.jjw.graft.clipboard.ClipboardError.TOO_LARGE_COPY,
+                    -> UserMessage.Local(LocalMessage.CLIPBOARD_TOO_LARGE)
+                }
             client.send(envelope)
             ConnectionRepository.onSubmitClipboard(text.orEmpty())
             return null

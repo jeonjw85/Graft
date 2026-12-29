@@ -30,7 +30,7 @@ class ScanViewModelTest {
         viewModel.onQRScanned("https://example.com/pair")
 
         assertNull(viewModel.state.offer)
-        assertEquals("That is not a Graft pairing code", viewModel.state.error)
+        assertEquals(ScanError.NOT_GRAFT, viewModel.state.error)
     }
 
     @Test
@@ -38,7 +38,7 @@ class ScanViewModelTest {
         val viewModel = ScanViewModel()
         viewModel.onQRScanned("   ")
 
-        assertEquals("That QR code is empty", viewModel.state.error)
+        assertEquals(ScanError.EMPTY_QR, viewModel.state.error)
     }
 
     @Test
@@ -46,7 +46,7 @@ class ScanViewModelTest {
         val viewModel = ScanViewModel()
         viewModel.onQRScanned(validUri.replace(fingerprint, "tooshort"))
 
-        assertEquals("The pairing code is damaged", viewModel.state.error)
+        assertEquals(ScanError.DAMAGED, viewModel.state.error)
     }
 
     @Test
@@ -54,7 +54,7 @@ class ScanViewModelTest {
         val viewModel = ScanViewModel()
         viewModel.onQRScanned(validUri.replace("v=1", "v=2"))
 
-        assertEquals("This Mac needs a newer version of Graft", viewModel.state.error)
+        assertEquals(ScanError.NEWER_VERSION, viewModel.state.error)
     }
 
     @Test
@@ -62,7 +62,7 @@ class ScanViewModelTest {
         val viewModel = ScanViewModel(defaultHost = "192.168.0.12")
         viewModel.onCodeEntered("12345", null)
 
-        assertEquals("Enter the six-digit code shown on your Mac", viewModel.state.error)
+        assertEquals(ScanError.CODE_DIGITS, viewModel.state.error)
         assertTrue(viewModel.state.useManualCode)
     }
 
@@ -74,7 +74,7 @@ class ScanViewModelTest {
         viewModel.onCodeEntered("042817", null)
 
         assertNull(viewModel.state.offer)
-        assertEquals("Enter the fingerprint prefix from your Mac as well", viewModel.state.error)
+        assertEquals(ScanError.FINGERPRINT_MISSING, viewModel.state.error)
         assertTrue(viewModel.state.useManualCode)
     }
 
@@ -84,7 +84,7 @@ class ScanViewModelTest {
         viewModel.onCodeEntered("042817", null)
 
         assertNull(viewModel.state.offer)
-        assertEquals("Enter your Mac's IP address too", viewModel.state.error)
+        assertEquals(ScanError.HOST_MISSING, viewModel.state.error)
     }
 
     @Test
@@ -92,6 +92,6 @@ class ScanViewModelTest {
         val viewModel = ScanViewModel(defaultHost = "192.168.0.12")
         viewModel.onCodeEntered("04a817", null)
 
-        assertEquals("Enter the six-digit code shown on your Mac", viewModel.state.error)
+        assertEquals(ScanError.CODE_DIGITS, viewModel.state.error)
     }
 }

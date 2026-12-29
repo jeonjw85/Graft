@@ -8,6 +8,7 @@ import kr.jjw.graft.service.TransferOutcome
 import kr.jjw.graft.service.TransferRecord
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -24,13 +25,15 @@ class FilesScreenStateTest {
         name: String = "f$id",
         destination: String? = "content://downloads/$id",
         reason: TransferFailureKind? = null,
+        direction: TransferDirection = TransferDirection.receive,
     ) = TransferRecord(
         id = id,
         name = name,
         bytes = 1_024,
-        direction = TransferDirection.receive,
+        direction = direction,
         outcome = if (reason == null) TransferOutcome.Completed else TransferOutcome.Failed,
         reason = TransferHistory.messageFor(reason),
+        failureKind = reason,
         destination = destination,
         finishedAtMillis = 1_000,
     )
@@ -111,6 +114,19 @@ class FilesScreenStateTest {
     }
 
     @Test
+    fun `filter narrows recent rows by direction`() {
+        val history = listOf(
+            record(1u, name = "a.pdf", direction = TransferDirection.receive),
+            record(2u, name = "b.pdf", direction = TransferDirection.send),
+            record(3u, name = "c.pdf", direction = TransferDirection.receive),
+        )
+
+        assertEquals(listOf("a.pdf", "b.pdf", "c.pdf"), FilesScreenRules.filter(history, FileFilter.All).map { it.name })
+        assertEquals(listOf("b.pdf"), FilesScreenRules.filter(history, FileFilter.Sent).map { it.name })
+        assertEquals(listOf("a.pdf", "c.pdf"), FilesScreenRules.filter(history, FileFilter.Received).map { it.name })
+    }
+
+    @Test
     fun `recent keeps at most fifty rows`() {
         val history = (1..60).map { record(it.toUInt()) }
 
@@ -176,28 +192,32 @@ class FilesScreenStateTest {
     @Test
     fun `an app storage row says so`() {
         val row = record(1u, destination = "/data/a.txt")
-        assertEquals(
-            "Received  ·  1.0 KiB  ·  just now  ·  Saved to app storage",
-            FilesScreenRules.detail(row, nowMillis = row.finishedAtMillis),
-        )
+        val detail = FilesScreenRules.detail(row, nowMillis = row.finishedAtMillis)
+
+        assertEquals(TransferDirection.receive, detail.direction)
+        assertEquals("1.0 KiB", detail.size)
+        assertEquals(RelativeTime.JustNow, detail.time)
+        assertNull(detail.failure)
+        assertTrue(detail.savedToAppStorage)
     }
 
     @Test
     fun `a downloads row names the direction and size`() {
         val row = record(1u)
-        assertEquals(
-            "Received  ·  1.0 KiB  ·  just now",
-            FilesScreenRules.detail(row, nowMillis = row.finishedAtMillis),
-        )
+        val detail = FilesScreenRules.detail(row, nowMillis = row.finishedAtMillis)
+
+        assertEquals(TransferDirection.receive, detail.direction)
+        assertEquals("1.0 KiB", detail.size)
+        assertEquals(RelativeTime.JustNow, detail.time)
+        assertFalse(detail.savedToAppStorage)
     }
 
     @Test
     fun `a failed row leads with the reason`() {
         val row = record(1u, reason = TransferFailureKind.HASH_MISMATCH)
-        assertEquals(
-            "Hash mismatch  ·  Received  ·  1.0 KiB  ·  just now",
-            FilesScreenRules.detail(row, nowMillis = row.finishedAtMillis),
-        )
+        val detail = FilesScreenRules.detail(row, nowMillis = row.finishedAtMillis)
+
+        assertEquals(TransferFailureKind.HASH_MISMATCH, detail.failure)
     }
 
     @Test
@@ -210,8 +230,11 @@ class FilesScreenStateTest {
         val moved = listOf(ActiveTransfer(1u, TransferProgress("video.mp4", 4L * 1024 * 1024, total, TransferDirection.send)))
         val metric = tracker.update(moved, nowMillis = 3_000L)[1u]
 
-        assertEquals("2.0 MiB/s  ·  8s left", metric?.label)
-        assertEquals("< 1s left", TransferMetrics.formatEta(0.4))
-        assertEquals("2m 5s left", TransferMetrics.formatEta(125.0))
+        assertEquals(2.0 * 1024 * 1024, metric?.bytesPerSecond)
+        assertEquals(8.0, metric?.remainingSeconds)
+        assertEquals(Eta.UnderOneSecond, TransferMetrics.eta(0.4))
+        assertEquals(Eta.Seconds(2), TransferMetrics.eta(1.2))
+        assertEquals(Eta.Minutes(2, 5), TransferMetrics.eta(125.0))
+        assertEquals(Eta.Hours(1, 2), TransferMetrics.eta(3_720.0))
     }
 }

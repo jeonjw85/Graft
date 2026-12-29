@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kr.jjw.graft.ui.theme.GraftPalette
+import kr.jjw.graft.ui.theme.GraftShapes
 import kr.jjw.graft.ui.theme.GraftSpacing
 
 /** Says what is missing and, when there is one, offers the action that fixes it. */
@@ -36,7 +37,7 @@ fun EmptyState(
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = GraftPalette.surface,
-        shape = RoundedCornerShape(14.dp),
+        shape = GraftShapes.card,
         border = BorderStroke(1.dp, GraftPalette.outline),
     ) {
         Column(

@@ -32,7 +32,11 @@ object GraftPalette {
     val primary = Color(0xFF5B8CFF)
     val onSurface = Color(0xFFE6EAF0)
     val onSurfaceVariant = Color(0xFF9BA6B4)
+    /** Decorative card and divider borders; low contrast on purpose. */
     val outline = Color(0xFF2A3240)
+
+    /** Interactive control boundaries such as text fields; at least 3:1 against both surfaces. */
+    val controlOutline = Color(0xFF5A6B82)
 
     /** Connection is healthy. */
     val connected = Color(0xFF35C46B)
@@ -69,6 +73,24 @@ object GraftSpacing {
     val xl = 24.dp
 }
 
+/** Shared corner radii, so cards and controls do not drift between screens. */
+object GraftShapes {
+    val card = RoundedCornerShape(14.dp)
+    val cardLarge = RoundedCornerShape(16.dp)
+    val dialog = RoundedCornerShape(18.dp)
+    val control = RoundedCornerShape(12.dp)
+    val tile = RoundedCornerShape(10.dp)
+    val iconTile = RoundedCornerShape(9.dp)
+    val progress = RoundedCornerShape(3.dp)
+}
+
+/** Shared size minimums that keep touch targets and scaled text usable. */
+object GraftSizes {
+    val touchTarget = 48.dp
+    val buttonMinHeight = 50.dp
+    val rowMinHeight = 56.dp
+}
+
 @Composable
 fun GraftTheme(content: @Composable () -> Unit) {
     val base = Typography()
@@ -101,7 +123,7 @@ fun GraftTheme(content: @Composable () -> Unit) {
             surfaceVariant = GraftPalette.surfaceVariant,
             onSurface = GraftPalette.onSurface,
             onSurfaceVariant = GraftPalette.onSurfaceVariant,
-            outline = GraftPalette.outline,
+            outline = GraftPalette.controlOutline,
             error = GraftPalette.error,
             onPrimary = GraftPalette.onPrimary,
             surfaceContainer = GraftPalette.surfaceContainer,

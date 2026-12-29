@@ -16,7 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +26,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import kr.jjw.graft.R
 import kr.jjw.graft.notifications.NotificationAccess
 import kr.jjw.graft.service.ConnectionRepository
@@ -98,7 +100,6 @@ fun SettingsScreen(modifier: Modifier = Modifier, onClose: () -> Unit) {
                 SettingsRow(
                     label = "Graft ${versionName()}",
                     supporting = stringResource(R.string.settings_about_desc),
-                    onClick = {},
                     showChevron = false,
                     icon = GraftIcons.Info,
                     iconTint = GraftPalette.primary,
@@ -153,7 +154,10 @@ private fun BatteryRow() {
         onClick = {
             if (needed) {
                 context.startActivity(
-                    android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                    android.content.Intent(
+                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.fromParts("package", context.packageName, null),
+                    )
                 )
             }
         },
@@ -166,9 +170,16 @@ private fun BatteryRow() {
 @Composable
 private fun ClipboardRow() {
     val context = LocalContext.current
-    val state by ConnectionRepository.state.collectAsState()
+    val state by ConnectionRepository.state.collectAsStateWithLifecycle()
     val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
     var copied by remember(state.lastClipboardAt) { mutableStateOf(false) }
+
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(2_000)
+            copied = false
+        }
+    }
 
     SettingsRow(
         label = if (copied) {

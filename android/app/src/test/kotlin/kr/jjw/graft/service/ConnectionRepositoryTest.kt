@@ -1,9 +1,15 @@
 package kr.jjw.graft.service
 
+import kr.jjw.graft.core.Envelope
 import kr.jjw.graft.core.TransferDirection
+import kr.jjw.graft.core.transport.ConnectionEvent
+import kr.jjw.graft.core.transport.TransportCloseReason
 import kr.jjw.graft.files.TransferProgress
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -33,6 +39,26 @@ class ConnectionRepositoryTest {
 
         assertEquals("from mac", ConnectionRepository.state.value.lastClipboard)
         assertEquals("from phone", ConnectionRepository.state.value.lastSentClipboard)
+    }
+
+    @Test
+    fun `clearing recent notifications keeps the queue`() {
+        ConnectionRepository.onNotification(
+            kr.jjw.graft.notifications.PostedNotification(
+                pkg = "com.example",
+                app = "Example",
+                title = "Title",
+                text = "Text",
+                postedAt = 1,
+                key = "key",
+                priority = "normal",
+            )
+        )
+
+        ConnectionRepository.clearRecentNotifications()
+
+        assertTrue(ConnectionRepository.state.value.recentNotifications.isEmpty())
+        assertEquals(1, ConnectionRepository.takePendingNotifications().size)
     }
 
     @Test
@@ -66,5 +92,42 @@ class ConnectionRepositoryTest {
 
         assertNull(ConnectionRepository.state.value.lastClipboard)
         assertNull(ConnectionRepository.state.value.lastSentClipboard)
+    }
+
+    @Test
+    fun `a pin mismatch is a structured local message`() {
+        ConnectionRepository.onEvent(ConnectionEvent.Closed(TransportCloseReason.PIN_MISMATCH))
+
+        assertEquals(
+            UserMessage.Local(LocalMessage.RE_PAIR_REQUIRED),
+            ConnectionRepository.state.value.lastError,
+        )
+    }
+
+    @Test
+    fun `a network close retries with a local message`() {
+        ConnectionRepository.onEvent(ConnectionEvent.Closed(TransportCloseReason.NETWORK))
+
+        assertEquals(
+            UserMessage.Local(LocalMessage.CONNECTION_LOST_RETRYING),
+            ConnectionRepository.state.value.lastError,
+        )
+    }
+
+    @Test
+    fun `a message from the Mac stays remote`() {
+        ConnectionRepository.onEvent(
+            ConnectionEvent.Message(
+                Envelope.create(
+                    "error",
+                    buildJsonObject { put("message", JsonPrimitive("Wrong code")) },
+                )
+            )
+        )
+
+        assertEquals(
+            UserMessage.Remote("Wrong code"),
+            ConnectionRepository.state.value.lastError,
+        )
     }
 }

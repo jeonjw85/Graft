@@ -28,8 +28,8 @@ class ManualPairingStateTest {
     fun `a five digit code is refused`() {
         val result = validate(code = "04281")
         assertEquals(
-            "Enter the six-digit code shown on your Mac",
-            (result as ManualPairingRules.Result.Invalid).message
+            ManualPairingError.INVALID_CODE,
+            (result as ManualPairingRules.Result.Invalid).error
         )
     }
 
@@ -47,8 +47,8 @@ class ManualPairingStateTest {
     fun `a seven character prefix is refused`() {
         val result = validate(prefix = "Am_Yijw")
         assertEquals(
-            "Enter the eight-character fingerprint shown on your Mac",
-            (result as ManualPairingRules.Result.Invalid).message
+            ManualPairingError.INVALID_FINGERPRINT,
+            (result as ManualPairingRules.Result.Invalid).error
         )
     }
 
@@ -63,8 +63,8 @@ class ManualPairingStateTest {
     fun `an empty host is refused`() {
         val result = validate(host = "   ")
         assertEquals(
-            "Enter your Mac's IP address",
-            (result as ManualPairingRules.Result.Invalid).message
+            ManualPairingError.MISSING_HOST,
+            (result as ManualPairingRules.Result.Invalid).error
         )
     }
 

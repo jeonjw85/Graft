@@ -17,11 +17,11 @@ class AlertsScreenStateTest {
     )
 
     @Test
-    fun `recent alerts are limited to five`() {
-        val state = AlertsScreenRules.from(accessGranted = true, recent = (1..8).map(::posted))
+    fun `recent alerts are limited to ten`() {
+        val state = AlertsScreenRules.from(accessGranted = true, recent = (1..14).map(::posted))
 
-        assertEquals(5, state.recent.size)
-        assertEquals(listOf(1, 2, 3, 4, 5), state.recent.map { it.postedAt.toInt() })
+        assertEquals(10, state.recent.size)
+        assertEquals(listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10), state.recent.map { it.postedAt.toInt() })
     }
 
     @Test

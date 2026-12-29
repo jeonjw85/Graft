@@ -84,7 +84,7 @@
     <string name="settings_about_desc">프로토콜 1 · 로컬 네트워크 전용 · TLS 1.3 인증서 피닝</string>
     <string name="settings_privacy_footer">Graft는 파일, 클립보드, 알림을 외부 서버로 전송하지 않습니다.</string>
     <string name="settings_battery_allow">백그라운드 실행 허용</string>
-    <string name="settings_battery_allow_desc">배터리 절약으로 연결이 끊길 수 있습니다. 탭하여 허용하세요.</string>
+    <string name="settings_battery_allow_desc">배터리 절약으로 연결이 끊길 수 있습니다. 앱 설정에서 배터리 사용을 제한 없음으로 설정하세요.</string>
     <string name="settings_battery_allowed">백그라운드 실행 허용됨</string>
     <string name="settings_battery_allowed_desc">배터리 최적화로 연결이 중단되지 않습니다.</string>
     <string name="clipboard_copied">클립보드에 복사됨</string>
@@ -132,4 +132,112 @@
     <string name="ring_title">내 폰 찾는 중</string>
     <string name="ring_text">Mac에서 벨을 울리고 있습니다. 탭하여 중지하세요.</string>
     <string name="action_stop_ringing">벨소리 중지</string>
+
+    <!-- Localized pairing and validation messages -->
+    <string name="onboarding_progress">%2$d단계 중 %1$d단계</string>
+    <string name="pairing_error_code">Mac에 표시된 6자리 코드를 입력하세요.</string>
+    <string name="pairing_error_fingerprint">Mac에 표시된 8자리 지문을 입력하세요.</string>
+    <string name="pairing_error_host">Mac의 IP 주소를 입력하세요.</string>
+    <string name="onboarding_error_notifications">휴대폰 알림을 Mac으로 전달하려면 알림 접근 권한을 허용하세요.</string>
+    <string name="scan_error_empty">QR 코드가 비어 있습니다.</string>
+    <string name="scan_error_not_graft">Graft 연결 코드가 아닙니다.</string>
+    <string name="scan_error_damaged">연결 코드가 손상되었습니다.</string>
+    <string name="scan_error_newer_version">Mac에 최신 버전의 Graft가 필요합니다.</string>
+    <string name="scan_error_invalid_address">연결 코드의 주소가 올바르지 않습니다.</string>
+    <string name="scan_error_invalid_token">연결 코드의 토큰이 올바르지 않습니다.</string>
+    <string name="scan_error_invalid_pairing_code">연결 코드가 올바르지 않습니다.</string>
+    <string name="scan_error_host_missing">Mac의 IP 주소도 입력하세요.</string>
+    <string name="scan_error_fingerprint_missing">Mac의 지문 접두사도 함께 입력하세요.</string>
+
+    <!-- Files presentation -->
+    <string name="files_badge_generic">파일</string>
+    <string name="files_received">받음</string>
+    <string name="files_sent">보냄</string>
+    <string name="files_saved_app_storage">앱 저장소에 저장됨</string>
+    <string name="files_time_just_now">방금 전</string>
+    <string name="files_time_minutes_ago">%1$d분 전</string>
+    <string name="files_time_hours_ago">%1$d시간 전</string>
+    <string name="files_time_days_ago">%1$d일 전</string>
+    <string name="files_eta_under_second">1초 미만 남음</string>
+    <string name="files_eta_seconds">%1$d초 남음</string>
+    <string name="files_eta_minutes">%1$d분 남음</string>
+    <string name="files_eta_minutes_seconds">%1$d분 %2$d초 남음</string>
+    <string name="files_eta_hours_minutes">%1$d시간 %2$d분 남음</string>
+    <string name="files_reason_hash_mismatch">해시 불일치</string>
+    <string name="files_reason_interrupted">중단됨</string>
+    <string name="files_reason_read_failed">읽기 실패</string>
+    <string name="files_reason_rejected">거부됨</string>
+    <string name="files_reason_unpaired">연결되지 않음</string>
+    <string name="files_reason_duplicate">이미 전송 중</string>
+    <string name="files_reason_unsafe_name">허용되지 않는 이름</string>
+    <string name="files_reason_stalled">시간 초과</string>
+
+    <!-- Service messages -->
+    <string name="message_connect_to_mac_first">먼저 Mac과 연결하세요.</string>
+    <string name="message_clipboard_empty">클립보드에 보낼 텍스트가 없습니다.</string>
+    <string name="message_clipboard_too_large">클립보드 텍스트가 256 KiB보다 큽니다.</string>
+    <string name="message_could_not_read_file">파일을 읽지 못했습니다.</string>
+    <string name="message_could_not_start_transfer">전송을 시작하지 못했습니다.</string>
+    <string name="message_could_not_send_file">파일을 보내지 못했습니다.</string>
+    <string name="message_mac_refused">Mac이 연결을 거부했습니다.</string>
+    <string name="message_repair_required">다시 연결이 필요합니다.</string>
+    <string name="message_connection_lost_retrying">연결이 끊겨 다시 시도하는 중입니다.</string>
+
+    <!-- Dialogs and QR scanner -->
+    <string name="action_forget_mac_title">이 Mac 연결을 해제할까요?</string>
+    <string name="action_forget_mac_confirm_message">이 휴대폰에서 페어링 정보와 전송 기록을 삭제합니다.</string>
+    <string name="action_forget">해제</string>
+    <string name="qr_camera_blocked">카메라 접근이 차단되어 있습니다. QR 코드를 스캔하려면 설정에서 허용하거나 아래 값을 직접 입력하세요.</string>
+    <string name="qr_camera_ask">QR 코드를 스캔하려면 카메라 접근을 허용하거나 아래 값을 직접 입력하세요.</string>
+    <string name="qr_allow_camera">카메라 허용</string>
+    <string name="qr_open_settings">설정 열기</string>
+    <string name="qr_camera_unavailable">카메라를 사용할 수 없습니다. 아래 값을 직접 입력하세요.</string>
+
+    <!-- Ongoing connection notification -->
+    <string name="notification_channel_name">연결</string>
+    <string name="notification_channel_description">Graft가 Mac에 연결되어 있음을 표시합니다</string>
+    <string name="notification_starting">시작 중…</string>
+    <string name="notification_not_paired">연결 안 됨</string>
+    <string name="notification_reconnecting">%1$d초 후 다시 연결</string>
+    <string name="notification_found_mac">%1$s에서 Mac을 찾았습니다</string>
+    <string name="notification_connected">연결됨</string>
+    <string name="notification_sending">전송 중</string>
+    <string name="notification_sending_to">%1$s로 전송 중</string>
+    <string name="notification_disconnected">연결 끊김</string>
+
+    <!-- Accessible action labels -->
+    <string name="action_cancel_transfer">%1$s 취소</string>
+    <string name="action_open_named">%1$s 열기</string>
+
+    <!-- Files filters and offline hint -->
+    <string name="files_connect_to_send">파일을 보내려면 Mac과 연결하세요.</string>
+    <string name="files_filter_all">전체</string>
+    <string name="files_filter_sent">보냄</string>
+    <string name="files_filter_received">받음</string>
+    <string name="files_filter_empty">조건에 맞는 파일이 없습니다.</string>
+
+    <!-- Screen redesign strings -->
+    <string name="connection_section_device">연결된 Mac</string>
+    <string name="alerts_clear_recent">모두 지우기</string>
+    <string name="alerts_selected_count">%1$d개 선택됨</string>
+    <string name="alerts_clear_all">모두 해제</string>
+    <string name="action_clear_search">검색 지우기</string>
+
+    <!-- Onboarding and pairing redesign -->
+    <string name="onboarding_step_welcome">시작하기</string>
+    <string name="onboarding_step_permissions">권한</string>
+    <string name="onboarding_step_scan">Mac 연결</string>
+    <string name="onboarding_feature_files">파일 전송</string>
+    <string name="onboarding_feature_files_desc">사진과 문서를 Mac으로 보내세요.</string>
+    <string name="onboarding_feature_clipboard">클립보드</string>
+    <string name="onboarding_feature_clipboard_desc">복사한 텍스트와 스크린샷을 주고받으세요.</string>
+    <string name="onboarding_feature_alerts">알림</string>
+    <string name="onboarding_feature_alerts_desc">휴대폰 알림을 Mac에서 확인하세요.</string>
+    <string name="pairing_manual_toggle">직접 입력하기</string>
+    <string name="pairing_manual_hide">직접 입력 접기</string>
+    <string name="qr_torch_on">손전등 켜기</string>
+    <string name="qr_torch_off">손전등 끄기</string>
+
+    <!-- Badges -->
+    <string name="badge_notification_access">알림 접근 권한 필요</string>
 </resources>

@@ -41,6 +41,8 @@ data class TransferRecord(
     val direction: TransferDirection,
     val outcome: TransferOutcome,
     val reason: String,
+    /** Structured failure cause, so the UI can localize it instead of showing [reason]. */
+    val failureKind: TransferFailureKind? = null,
     val destination: String?,
     val finishedAtMillis: Long,
 ) {
@@ -86,6 +88,7 @@ class TransferHistory(
             direction = direction,
             outcome = if (error == null) TransferOutcome.Completed else TransferOutcome.Failed,
             reason = messageFor(error),
+            failureKind = error,
             destination = destination,
             finishedAtMillis = clock(),
         )
@@ -111,6 +114,13 @@ class TransferHistory(
             TransferFailureKind.DUPLICATE_TRANSFER -> "Already in progress"
             TransferFailureKind.UNSAFE_NAME -> "Name not allowed"
             TransferFailureKind.STALLED -> "Timed out"
+        }
+
+        /** Maps the English reason stored by older versions back to its enum for localization. */
+        fun legacyKindFor(message: String): TransferFailureKind? {
+            val completed = message == "Completed"
+            if (completed) return null
+            return TransferFailureKind.entries.firstOrNull { messageFor(it) == message }
         }
     }
 }

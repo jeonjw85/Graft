@@ -13,14 +13,14 @@ data class ConnectionUiState(
     val status: ConnectionStatus = ConnectionStatus.Idle,
     val peerName: String? = null,
     val transfers: Map<UInt, TransferProgress> = emptyMap(),
-    val lastError: String? = null,
+    val lastError: UserMessage? = null,
     val lastClipboard: String? = null,
     /** Text the user asked to send, kept apart from what was received. */
     val lastSentClipboard: String? = null,
     /** Wall-clock arrival time of [lastClipboard], so the screen can ignore a stale value. */
     val lastClipboardAt: Long = 0L,
     /** Set when the last attempt to send a file failed, so the screen can show why. */
-    val outgoingError: String? = null,
+    val outgoingError: UserMessage? = null,
     val recentNotifications: List<kr.jjw.graft.notifications.PostedNotification> = emptyList(),
     /** Finished transfers, newest first. */
     val history: List<TransferRecord> = emptyList(),
@@ -106,9 +106,15 @@ object ConnectionRepository {
     }
 
     /** Records the outcome of sending a file from the phone. */
-    fun onOutgoingFileResult(success: Boolean, message: String?) {
+    fun onOutgoingFileResult(success: Boolean, message: UserMessage?) {
         _state.update {
-            it.copy(outgoingError = if (success) null else (message ?: "Could not send the file"))
+            it.copy(
+                outgoingError = if (success) {
+                    null
+                } else {
+                    message ?: UserMessage.Local(LocalMessage.COULD_NOT_SEND_FILE)
+                },
+            )
         }
     }
 
@@ -168,6 +174,11 @@ object ConnectionRepository {
             it.copy(recentNotifications = (listOf(notification) + it.recentNotifications).take(50))
         }
         onPendingNotification?.invoke()
+    }
+
+    /** Clears the alert list shown on the Alerts tab without dropping queued forwards. */
+    fun clearRecentNotifications() {
+        _state.update { it.copy(recentNotifications = emptyList()) }
     }
 
     /** Queues a notification dismissal so the Mac removes the matching banner. */
@@ -246,10 +257,12 @@ object ConnectionRepository {
                             ?.get("message")?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
                     }
                 }.getOrNull()
+                val refusal = message ?: "The Mac refused the connection"
                 _state.update {
                     it.copy(
-                        status = ConnectionStatus.Failed(message ?: "The Mac refused the connection"),
-                        lastError = message ?: "The Mac refused the connection",
+                        status = ConnectionStatus.Failed(refusal),
+                        lastError = message?.let { UserMessage.Remote(it) }
+                            ?: UserMessage.Local(LocalMessage.MAC_REFUSED),
                     )
                 }
             }
@@ -263,7 +276,7 @@ object ConnectionRepository {
             TransportCloseReason.PIN_MISMATCH -> _state.update {
                 it.copy(
                     status = ConnectionStatus.Failed("Re-pair required"),
-                    lastError = "Re-pair required",
+                    lastError = UserMessage.Local(LocalMessage.RE_PAIR_REQUIRED),
                 )
             }
 
@@ -274,7 +287,7 @@ object ConnectionRepository {
             TransportCloseReason.NETWORK, TransportCloseReason.UNKNOWN -> _state.update {
                 it.copy(
                     status = ConnectionStatus.Connecting,
-                    lastError = "Connection lost, retrying",
+                    lastError = UserMessage.Local(LocalMessage.CONNECTION_LOST_RETRYING),
                 )
             }
         }

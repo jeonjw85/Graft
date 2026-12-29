@@ -33,6 +33,8 @@ object GraftIcons {
     val Upload: ImageVector by lazy { vector("Upload", UPLOAD) }
     val Copy: ImageVector by lazy { vector("Copy", COPY) }
     val OpenInNew: ImageVector by lazy { vector("OpenInNew", OPEN_IN_NEW) }
+    val Search: ImageVector by lazy { vector("Search", SEARCH) }
+    val Flash: ImageVector by lazy { vector("Flash", FLASH) }
 
     /** The icon that reads as the given status, so no screen has to pick one itself. */
     fun forTone(tone: StatusTone): ImageVector = when (tone) {
@@ -134,6 +136,13 @@ object GraftIcons {
     private const val COPY =
         "M16,1H4c-1.1,0 -2,0.9 -2,2v14h2V3h12V1zM19,5H8c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h11" +
             "c1.1,0 2,-0.9 2,-2V7c0,-1.1 -0.9,-2 -2,-2zM19,21H8V7h11v14z"
+
+    private const val FLASH = "M7,2v11h3v9l7,-12h-4l4,-8z"
+
+    private const val SEARCH =
+        "M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5" +
+            " 5.91,16 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5z" +
+            "M9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z"
 
     private const val OPEN_IN_NEW =
         "M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7z" +

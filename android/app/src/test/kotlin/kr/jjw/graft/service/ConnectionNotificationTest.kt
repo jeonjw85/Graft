@@ -8,32 +8,47 @@ import org.junit.jupiter.api.Test
 class ConnectionNotificationTest {
     @Test
     fun `connected is quiet`() {
-        val state = ConnectionNotificationState.forStatus("Connected", "Galaxy S24", transferring = false)
+        val state = ConnectionNotificationState.forNotice(ConnectionNotice.Connected("Galaxy S24"))
 
         assertTrue(state.ongoing)
-        assertEquals("Galaxy S24", state.text)
+        assertFalse(state.alertOnce)
     }
 
     @Test
-    fun `transferring says so`() {
-        val state = ConnectionNotificationState.forStatus("Connected", "Galaxy S24", transferring = true)
+    fun `transferring stays ongoing`() {
+        val state = ConnectionNotificationState.forNotice(ConnectionNotice.Sending("Galaxy S24"))
 
-        assertTrue(state.text.contains("Sending"), state.text)
+        assertTrue(state.ongoing)
     }
 
     @Test
-    fun `retrying keeps a countdown`() {
-        val state = ConnectionNotificationState.forStatus("Retrying in 8s", null, transferring = false)
+    fun `retrying keeps the link pinned`() {
+        val state = ConnectionNotificationState.forNotice(ConnectionNotice.Reconnecting(8))
 
-        assertEquals("Retrying in 8s", state.text)
+        assertTrue(state.ongoing)
     }
 
     @Test
     fun `disconnected is not ongoing, so the user can swipe it away`() {
-        val state = ConnectionNotificationState.forStatus("Disconnected", null, transferring = false)
+        val state = ConnectionNotificationState.forNotice(ConnectionNotice.Disconnected)
 
         assertFalse(state.ongoing, "a stopped service must not pin a notification")
-        assertEquals("Disconnected", state.text)
         assertTrue(state.alertOnce, "a quiet state should not re-alert")
+    }
+
+    @Test
+    fun `every notice kind is covered`() {
+        val notices = listOf(
+            ConnectionNotice.Starting,
+            ConnectionNotice.NotPaired,
+            ConnectionNotice.Reconnecting(3),
+            ConnectionNotice.FoundMac("192.168.0.2"),
+            ConnectionNotice.Connected(null),
+            ConnectionNotice.Connected("MacBook"),
+            ConnectionNotice.Sending(null),
+            ConnectionNotice.Sending("MacBook"),
+            ConnectionNotice.Disconnected,
+        )
+        assertEquals(notices.size, notices.map { ConnectionNotificationState.forNotice(it) }.size)
     }
 }

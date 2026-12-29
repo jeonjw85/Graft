@@ -8,7 +8,10 @@ class OutgoingFileStateTest {
     @Test
     fun `a successful offer clears the previous error`() {
         ConnectionRepository.reset()
-        ConnectionRepository.onOutgoingFileResult(false, "The file could not be opened")
+        ConnectionRepository.onOutgoingFileResult(
+            false,
+            UserMessage.Local(LocalMessage.COULD_NOT_READ_FILE),
+        )
 
         ConnectionRepository.onOutgoingFileResult(true, null)
 
@@ -19,10 +22,13 @@ class OutgoingFileStateTest {
     fun `a failed offer exposes the reason`() {
         ConnectionRepository.reset()
 
-        ConnectionRepository.onOutgoingFileResult(false, "Connect to your Mac first")
+        ConnectionRepository.onOutgoingFileResult(
+            false,
+            UserMessage.Local(LocalMessage.CONNECT_TO_MAC_FIRST),
+        )
 
         assertEquals(
-            "Connect to your Mac first",
+            UserMessage.Local(LocalMessage.CONNECT_TO_MAC_FIRST),
             ConnectionRepository.state.value.outgoingError,
         )
     }
@@ -33,6 +39,9 @@ class OutgoingFileStateTest {
 
         ConnectionRepository.onOutgoingFileResult(false, null)
 
-        assertEquals("Could not send the file", ConnectionRepository.state.value.outgoingError)
+        assertEquals(
+            UserMessage.Local(LocalMessage.COULD_NOT_SEND_FILE),
+            ConnectionRepository.state.value.outgoingError,
+        )
     }
 }

@@ -56,6 +56,7 @@ class TransferHistoryTest {
 
         assertEquals(TransferOutcome.Failed, record.outcome)
         assertEquals("Hash mismatch", record.reason)
+        assertEquals(TransferFailureKind.HASH_MISMATCH, record.failureKind)
     }
 
     @Test

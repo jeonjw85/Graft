@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,20 +17,26 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -38,6 +45,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,9 +56,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -67,6 +75,7 @@ import kr.jjw.graft.ui.components.SettingsRow
 import kr.jjw.graft.ui.service.installedApps
 import kr.jjw.graft.ui.theme.GraftIcons
 import kr.jjw.graft.ui.theme.GraftPalette
+import kr.jjw.graft.ui.theme.GraftShapes
 import kr.jjw.graft.ui.theme.GraftSpacing
 
 data class AlertsScreenState(
@@ -75,7 +84,7 @@ data class AlertsScreenState(
 )
 
 object AlertsScreenRules {
-    const val MAX_RECENT = 5
+    const val MAX_RECENT = 10
 
     fun from(accessGranted: Boolean, recent: List<PostedNotification>): AlertsScreenState =
         AlertsScreenState(accessGranted = accessGranted, recent = recent.take(MAX_RECENT))
@@ -94,14 +103,15 @@ object AlertsScreenRules {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlertsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val connection by ConnectionRepository.state.collectAsState()
+    val connection by ConnectionRepository.state.collectAsStateWithLifecycle()
     var installed by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var allowed by remember { mutableStateOf<Set<String>>(emptySet()) }
     var accessGranted by remember { mutableStateOf(NotificationAccess.isGranted(context)) }
-    var picking by remember { mutableStateOf(false) }
+    var picking by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     fun updateAllowed(pkg: String, checked: Boolean) {
@@ -111,6 +121,13 @@ fun AlertsScreen(modifier: Modifier = Modifier) {
             } else {
                 NotificationAllowList.remove(context, pkg)
             }
+            allowed = NotificationAllowList.load(context)
+        }
+    }
+
+    fun clearAllowed() {
+        scope.launch {
+            allowed.toList().forEach { pkg -> NotificationAllowList.remove(context, pkg) }
             allowed = NotificationAllowList.load(context)
         }
     }
@@ -130,10 +147,11 @@ fun AlertsScreen(modifier: Modifier = Modifier) {
     val state = AlertsScreenRules.from(accessGranted, connection.recentNotifications)
 
     if (picking) {
-        AppPickerDialog(
+        AppPickerSheet(
             installed = installed,
             allowed = allowed,
             onToggle = ::updateAllowed,
+            onClearAll = ::clearAllowed,
             onDismiss = { picking = false },
         )
     }
@@ -188,7 +206,20 @@ fun AlertsScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        item { SectionHeader(stringResource(R.string.alerts_recent)) }
+        item {
+            SectionHeader(
+                text = stringResource(R.string.alerts_recent),
+                trailing = if (state.recent.isNotEmpty()) {
+                    {
+                        TextButton(onClick = { ConnectionRepository.clearRecentNotifications() }) {
+                            Text(stringResource(R.string.alerts_clear_recent))
+                        }
+                    }
+                } else {
+                    null
+                },
+            )
+        }
         if (state.recent.isEmpty()) {
             item {
                 EmptyState(
@@ -210,68 +241,110 @@ fun AlertsScreen(modifier: Modifier = Modifier) {
 }
 
 /** Searchable picker, so the tab shows only the choices the user made. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AppPickerDialog(
+private fun AppPickerSheet(
     installed: List<Pair<String, String>>,
     allowed: Set<String>,
     onToggle: (String, Boolean) -> Unit,
+    onClearAll: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     val visible = remember(query, installed) {
         if (query.isBlank()) installed
         else installed.filter { it.second.contains(query, ignoreCase = true) }
     }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            color = GraftPalette.surface,
-            shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, GraftPalette.outline),
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = GraftPalette.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .padding(horizontal = GraftSpacing.l)
+                .padding(bottom = GraftSpacing.l),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 620.dp)
-                    .padding(GraftSpacing.l),
-            ) {
-                Text(stringResource(R.string.alerts_forward_apps), style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.size(GraftSpacing.s))
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    label = { Text(stringResource(R.string.action_search)) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.size(GraftSpacing.s))
-                if (visible.isEmpty()) {
-                    EmptyState(
-                        if (installed.isEmpty()) {
-                            stringResource(R.string.alerts_loading_apps)
-                        } else {
-                            stringResource(R.string.alerts_no_match)
-                        }
-                    )
-                } else {
-                    LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
-                        items(visible, key = { it.first }) { (pkg, label) ->
-                            AppToggleRow(
-                                packageName = pkg,
-                                label = label,
-                                checked = allowed.contains(pkg),
-                                onCheckedChange = { onToggle(pkg, it) },
+            Text(
+                stringResource(R.string.alerts_forward_apps),
+                style = MaterialTheme.typography.titleLarge,
+                color = GraftPalette.onSurface,
+            )
+            Spacer(Modifier.size(GraftSpacing.s))
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                label = { Text(stringResource(R.string.action_search)) },
+                leadingIcon = {
+                    Icon(imageVector = GraftIcons.Search, contentDescription = null)
+                },
+                trailingIcon = if (query.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(
+                                imageVector = GraftIcons.Close,
+                                contentDescription = stringResource(R.string.action_clear_search),
                             )
                         }
                     }
+                } else {
+                    null
+                },
+                singleLine = true,
+                shape = GraftShapes.control,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.size(GraftSpacing.s))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    stringResource(R.string.alerts_selected_count, allowed.size),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = GraftPalette.onSurfaceVariant,
+                )
+                if (allowed.isNotEmpty()) {
+                    TextButton(onClick = onClearAll) {
+                        Text(stringResource(R.string.alerts_clear_all))
+                    }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+            }
+            if (visible.isEmpty()) {
+                EmptyState(
+                    if (installed.isEmpty()) {
+                        stringResource(R.string.alerts_loading_apps)
+                    } else {
+                        stringResource(R.string.alerts_no_match)
+                    }
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp),
                 ) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) }
+                    itemsIndexed(visible, key = { _, item -> item.first }) { index, (pkg, label) ->
+                        if (index > 0) RowDivider()
+                        AppToggleRow(
+                            packageName = pkg,
+                            label = label,
+                            checked = allowed.contains(pkg),
+                            onCheckedChange = { onToggle(pkg, it) },
+                        )
+                    }
                 }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) }
             }
         }
     }
@@ -281,12 +354,12 @@ private fun AppPickerDialog(
 @Composable
 private fun AccessCard(granted: Boolean, onOpenSettings: () -> Unit) {
     val accent = if (granted) GraftPalette.connected else GraftPalette.warning
+    val interaction = if (granted) Modifier else Modifier.clickable(onClick = onOpenSettings)
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().then(interaction),
         color = GraftPalette.surface,
-        shape = RoundedCornerShape(16.dp),
+        shape = GraftShapes.cardLarge,
         border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
-        onClick = onOpenSettings,
     ) {
         Row(
             modifier = Modifier.padding(GraftSpacing.l),
@@ -323,16 +396,18 @@ private fun AccessCard(granted: Boolean, onOpenSettings: () -> Unit) {
                     } else {
                         stringResource(R.string.alerts_access_off_desc)
                     },
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = GraftPalette.onSurfaceVariant,
                 )
             }
-            Icon(
-                imageVector = GraftIcons.ChevronRight,
-                contentDescription = null,
-                tint = GraftPalette.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
+            if (!granted) {
+                Icon(
+                    imageVector = GraftIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = GraftPalette.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }
@@ -399,7 +474,14 @@ private fun AppIcon(packageName: String, size: Int = 28) {
             }.getOrNull()
         }
     }
-    icon?.let {
-        Image(bitmap = it, contentDescription = null, modifier = Modifier.size(size.dp))
+    Box(
+        modifier = Modifier
+            .size(size.dp)
+            .background(GraftPalette.surfaceVariant, GraftShapes.iconTile),
+        contentAlignment = Alignment.Center,
+    ) {
+        icon?.let {
+            Image(bitmap = it, contentDescription = null, modifier = Modifier.size(size.dp))
+        }
     }
 }

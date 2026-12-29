@@ -75,9 +75,36 @@ class OnboardingViewModelTest {
     @Test
     fun `short or non-numeric code is rejected with guidance`() {
         viewModel.onCodeEntered("04281")
-        assertEquals("Enter the six-digit code shown on your Mac", viewModel.state.error)
+        assertEquals(OnboardingError.INVALID_CODE, viewModel.state.error)
 
         viewModel.onCodeEntered("04a817")
-        assertEquals("Enter the six-digit code shown on your Mac", viewModel.state.error)
+        assertEquals(OnboardingError.INVALID_CODE, viewModel.state.error)
+    }
+
+    @Test
+    fun `back walks to the previous step and stops at welcome`() {
+        viewModel.advance()
+        viewModel.advance()
+        assertEquals(OnboardingStep.Scan, viewModel.state.step)
+
+        viewModel.back()
+        assertEquals(OnboardingStep.Permissions, viewModel.state.step)
+
+        viewModel.back()
+        assertEquals(OnboardingStep.Welcome, viewModel.state.step)
+
+        viewModel.back()
+        assertEquals(OnboardingStep.Welcome, viewModel.state.step)
+    }
+
+    @Test
+    fun `a restored state continues from the saved step`() {
+        val saved = OnboardingState(step = OnboardingStep.Permissions, notificationAccessGranted = true)
+        viewModel.restore(saved)
+
+        viewModel.advance()
+
+        assertEquals(OnboardingStep.Scan, viewModel.state.step)
+        assertTrue(viewModel.state.notificationAccessGranted)
     }
 }

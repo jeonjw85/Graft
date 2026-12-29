@@ -42,15 +42,15 @@ class ClipboardBridgeTest {
         val huge = "a".repeat(300 * 1024)
 
         assertNull(bridge.onMessage(textUpdate(huge)))
-        assertNotNull(bridge.error())
+        assertEquals(ClipboardError.TOO_LARGE_COPY, bridge.error())
     }
 
     @Test
     fun `empty clipboard produces no envelope and says why`() {
         assertNull(bridge.outgoing(null))
-        assertEquals("Clipboard has no text to send", bridge.error())
+        assertEquals(ClipboardError.EMPTY_TEXT, bridge.error())
         assertNull(bridge.outgoing(""))
-        assertEquals("Clipboard has no text to send", bridge.error())
+        assertEquals(ClipboardError.EMPTY_TEXT, bridge.error())
     }
 
     @Test
@@ -69,6 +69,6 @@ class ClipboardBridgeTest {
         val huge = "b".repeat(300 * 1024)
 
         assertNull(bridge.outgoing(huge))
-        assertNotNull(bridge.error())
+        assertEquals(ClipboardError.TOO_LARGE_SEND, bridge.error())
     }
 }

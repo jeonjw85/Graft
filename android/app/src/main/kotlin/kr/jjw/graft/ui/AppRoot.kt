@@ -2,7 +2,6 @@ package kr.jjw.graft.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,7 +33,7 @@ fun AppRoot(
 ) {
     val context = LocalContext.current
     var paired by remember { mutableStateOf(ConnectionService.isPaired(context)) }
-    val connection by ConnectionRepository.state.collectAsState()
+    val connection by ConnectionRepository.state.collectAsStateWithLifecycle()
     val autoCopy = remember { ClipboardAutoCopy() }
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow
         .collectAsStateWithLifecycle()

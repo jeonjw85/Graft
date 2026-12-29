@@ -22,6 +22,7 @@ class TransferHistoryStoreTest {
         direction = TransferDirection.receive,
         outcome = if (error == null) TransferOutcome.Completed else TransferOutcome.Failed,
         reason = TransferHistory.messageFor(error),
+        failureKind = error,
         destination = destination,
         finishedAtMillis = 1_762_752_000_000,
     )
@@ -67,6 +68,20 @@ class TransferHistoryStoreTest {
 
         assertEquals("/data/a.txt", row.destination)
         assertEquals("Hash mismatch", row.reason)
+        assertEquals(kr.jjw.graft.files.TransferFailureKind.HASH_MISMATCH, row.failureKind)
         assertEquals(TransferOutcome.Failed, row.outcome)
+    }
+
+    @Test
+    fun `a legacy english reason recovers its structured kind`() {
+        file.writeText(
+            """[{"id":1,"name":"old.bin","bytes":10,"direction":"receive","outcome":"Failed",""" +
+                """"reason":"Hash mismatch","destination":null,"finishedAtMillis":1}]"""
+        )
+
+        val row = TransferHistoryStore(file).load().single()
+
+        assertEquals(kr.jjw.graft.files.TransferFailureKind.HASH_MISMATCH, row.failureKind)
+        assertEquals("Hash mismatch", row.reason)
     }
 }

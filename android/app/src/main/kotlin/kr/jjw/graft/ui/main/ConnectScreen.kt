@@ -1,5 +1,7 @@
 package kr.jjw.graft.ui.main
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -9,13 +11,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -23,11 +26,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,51 +40,38 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import kr.jjw.graft.R
 import kr.jjw.graft.service.ConnectionRepository
 import kr.jjw.graft.service.ConnectionService
 import kr.jjw.graft.service.ConnectionStatus
-import kr.jjw.graft.service.ConnectionUiState
+import kr.jjw.graft.service.UserMessage
 import kr.jjw.graft.ui.components.RowDivider
+import kr.jjw.graft.ui.components.SectionHeader
 import kr.jjw.graft.ui.components.SettingsGroup
 import kr.jjw.graft.ui.components.SettingsRow
 import kr.jjw.graft.ui.components.StatusCard
 import kr.jjw.graft.ui.onboarding.PairingDialog
+import kr.jjw.graft.ui.userMessageText
 import kr.jjw.graft.ui.theme.GraftIcons
 import kr.jjw.graft.ui.theme.GraftPalette
+import kr.jjw.graft.ui.theme.GraftShapes
+import kr.jjw.graft.ui.theme.GraftSizes
 import kr.jjw.graft.ui.theme.GraftSpacing
 import kr.jjw.graft.ui.theme.StatusTone
 
-/** What the status card says for a given connection snapshot. */
-data class ConnectVisual(val title: String, val detail: String?, val tone: StatusTone, val error: String?)
-
-fun visualFor(state: ConnectionUiState): ConnectVisual = when (val status = state.status) {
-    is ConnectionStatus.Connected -> ConnectVisual(
-        title = "Connected to ${state.peerName ?: status.peer}",
-        detail = "Ready to send files, clipboard text, and alerts.",
-        tone = StatusTone.Positive,
-        error = null,
-    )
-    is ConnectionStatus.Connecting -> ConnectVisual(
-        title = "Connecting…",
-        detail = state.lastError ?: "Looking for your Mac on this Wi-Fi.",
-        tone = StatusTone.Warning,
-        error = null,
-    )
-    is ConnectionStatus.Failed -> ConnectVisual(
-        title = "Not connected",
-        detail = null,
-        tone = StatusTone.Negative,
-        error = status.message,
-    )
-    ConnectionStatus.Idle -> ConnectVisual(
-        title = "Not connected",
-        detail = "Open Graft on your Mac to connect.",
-        tone = StatusTone.Neutral,
-        error = null,
-    )
+/** The semantic tone of a connection state, independent of how it is worded. */
+fun toneFor(status: ConnectionStatus): StatusTone = when (status) {
+    is ConnectionStatus.Connected -> StatusTone.Positive
+    is ConnectionStatus.Connecting -> StatusTone.Warning
+    is ConnectionStatus.Failed -> StatusTone.Negative
+    ConnectionStatus.Idle -> StatusTone.Neutral
 }
 
 @Composable
@@ -91,15 +83,35 @@ fun ConnectScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val state by ConnectionRepository.state.collectAsState()
-    var pairingOpen by remember { mutableStateOf(false) }
-    var clipboardFeedback by remember { mutableStateOf<String?>(null) }
-    val visual = visualFor(state)
+    val state by ConnectionRepository.state.collectAsStateWithLifecycle()
+    var pairingOpen by rememberSaveable { mutableStateOf(false) }
+    var confirmForget by rememberSaveable { mutableStateOf(false) }
+    var clipboardFeedback by remember { mutableStateOf<ClipboardFeedback?>(null) }
+    val tone = toneFor(state.status)
     val connected = state.status is ConnectionStatus.Connected
     val clipboard = remember(context) {
         context.getSystemService(android.content.ClipboardManager::class.java)
     }
     val sentMessage = stringResource(R.string.clipboard_sent_to_mac)
+    val localizedError = (state.status as? ConnectionStatus.Failed)?.let { failed ->
+        userMessageText(state.lastError ?: UserMessage.Remote(failed.message))
+    }
+
+    LaunchedEffect(clipboardFeedback) {
+        if (clipboardFeedback != null) {
+            delay(2_500)
+            clipboardFeedback = null
+        }
+    }
+
+    val pickFiles = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            ConnectionService.sendFiles(context, uris)
+            onSendFile()
+        }
+    }
 
     val localizedStatusTitle = when (val status = state.status) {
         is ConnectionStatus.Connected -> stringResource(
@@ -111,7 +123,8 @@ fun ConnectScreen(
     }
     val localizedStatusDetail = when (state.status) {
         is ConnectionStatus.Connected -> stringResource(R.string.status_connected_detail)
-        is ConnectionStatus.Connecting -> state.lastError ?: stringResource(R.string.status_connecting_detail)
+        is ConnectionStatus.Connecting -> state.lastError?.let { userMessageText(it) }
+            ?: stringResource(R.string.status_connecting_detail)
         is ConnectionStatus.Failed -> null
         ConnectionStatus.Idle -> stringResource(R.string.status_idle_detail)
     }
@@ -147,8 +160,8 @@ fun ConnectScreen(
         StatusCard(
             title = localizedStatusTitle,
             detail = localizedStatusDetail,
-            tone = visual.tone,
-            error = visual.error,
+            tone = tone,
+            error = localizedError,
         )
 
         // Two-column quick action tiles when connected; single primary CTA otherwise.
@@ -162,15 +175,20 @@ fun ConnectScreen(
                     icon = GraftIcons.Upload,
                     accent = GraftPalette.primary,
                     emphasized = true,
-                    onClick = onSendFile,
+                    onClick = { pickFiles.launch(arrayOf("*/*")) },
                     modifier = Modifier.weight(1f),
                 )
+                val feedback = clipboardFeedback
                 QuickActionTile(
                     label = stringResource(R.string.action_send_clipboard),
-                    supporting = clipboardFeedback
-                        ?: state.lastSentClipboard?.let {
+                    supporting = when (feedback) {
+                        ClipboardFeedback.Sent -> sentMessage
+                        is ClipboardFeedback.Failed -> userMessageText(feedback.error)
+                        null -> state.lastSentClipboard?.let {
                             stringResource(R.string.clipboard_last_sent, it.take(24))
-                        },
+                        }
+                    },
+                    supportingError = feedback is ClipboardFeedback.Failed,
                     icon = GraftIcons.Clipboard,
                     accent = GraftPalette.onSurface,
                     emphasized = false,
@@ -180,7 +198,10 @@ fun ConnectScreen(
                             ?.getItemAt(0)
                             ?.coerceToText(context)
                             ?.toString()
-                        clipboardFeedback = ConnectionService.sendClipboard(text) ?: sentMessage
+                        clipboardFeedback = when (val error = ConnectionService.sendClipboard(text)) {
+                            null -> ClipboardFeedback.Sent
+                            else -> ClipboardFeedback.Failed(error)
+                        }
                     },
                     modifier = Modifier.weight(1f),
                 )
@@ -190,8 +211,8 @@ fun ConnectScreen(
                 onClick = { ConnectionService.start(context) },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp),
-                shape = RoundedCornerShape(14.dp),
+                    .heightIn(min = GraftSizes.buttonMinHeight),
+                shape = GraftShapes.card,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = GraftPalette.primary,
                     contentColor = GraftPalette.onPrimary,
@@ -210,8 +231,8 @@ fun ConnectScreen(
                 onClick = { pairingOpen = true },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp),
-                shape = RoundedCornerShape(14.dp),
+                    .heightIn(min = GraftSizes.buttonMinHeight),
+                shape = GraftShapes.card,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = GraftPalette.primary,
                     contentColor = GraftPalette.onPrimary,
@@ -249,14 +270,12 @@ fun ConnectScreen(
         }
 
         if (paired) {
+            SectionHeader(stringResource(R.string.connection_section_device))
             SettingsGroup {
                 SettingsRow(
                     label = stringResource(R.string.action_pair_another_mac),
                     supporting = stringResource(R.string.action_pair_another_mac_desc),
-                    onClick = {
-                        if (paired) ConnectionService.stop(context)
-                        pairingOpen = true
-                    },
+                    onClick = { pairingOpen = true },
                     icon = GraftIcons.QrCode,
                 )
                 // A retry loop that cannot be stopped is a trap; offer the exit in both states.
@@ -278,22 +297,13 @@ fun ConnectScreen(
                         icon = GraftIcons.Power,
                     )
                 }
-                RowDivider()
-                SettingsRow(
-                    label = stringResource(R.string.action_settings),
-                    supporting = stringResource(R.string.action_settings_desc),
-                    onClick = onOpenSettings,
-                    icon = GraftIcons.Settings,
-                )
-                RowDivider()
+            }
+            SettingsGroup {
                 SettingsRow(
                     label = stringResource(R.string.action_forget_mac),
                     supporting = stringResource(R.string.action_forget_mac_desc),
                     destructive = true,
-                    onClick = {
-                        ConnectionService.forget(context)
-                        onForget()
-                    },
+                    onClick = { confirmForget = true },
                     showChevron = false,
                     icon = GraftIcons.Delete,
                 )
@@ -308,11 +318,41 @@ fun ConnectScreen(
         )
 
         if (pairingOpen) {
-            PairingDialog(
-                onDismiss = {
-                    pairingOpen = false
-                    if (paired) ConnectionService.start(context)
-                }
+            PairingDialog(onDismiss = { pairingOpen = false })
+        }
+
+        if (confirmForget) {
+            AlertDialog(
+                onDismissRequest = { confirmForget = false },
+                containerColor = GraftPalette.surface,
+                title = {
+                    Text(
+                        stringResource(R.string.action_forget_mac_title),
+                        color = GraftPalette.onSurface,
+                    )
+                },
+                text = {
+                    Text(
+                        stringResource(R.string.action_forget_mac_confirm_message),
+                        color = GraftPalette.onSurfaceVariant,
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            confirmForget = false
+                            ConnectionService.forget(context)
+                            onForget()
+                        }
+                    ) {
+                        Text(stringResource(R.string.action_forget), color = GraftPalette.error)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmForget = false }) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                },
             )
         }
     }
@@ -327,6 +367,7 @@ private fun QuickActionTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     supporting: String? = null,
+    supportingError: Boolean = false,
 ) {
     val container = if (emphasized) GraftPalette.secondaryContainer else GraftPalette.surface
     val border = if (emphasized) GraftPalette.primary.copy(alpha = 0.45f) else GraftPalette.outline
@@ -336,7 +377,7 @@ private fun QuickActionTile(
         onClick = onClick,
         modifier = modifier,
         color = container,
-        shape = RoundedCornerShape(14.dp),
+        shape = GraftShapes.card,
         border = BorderStroke(1.dp, border),
     ) {
         Column(
@@ -348,7 +389,7 @@ private fun QuickActionTile(
             Box(
                 modifier = Modifier
                     .size(36.dp)
-                    .background(badgeBg, RoundedCornerShape(10.dp)),
+                    .background(badgeBg, GraftShapes.tile),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -369,11 +410,17 @@ private fun QuickActionTile(
                 Text(
                     supporting,
                     style = MaterialTheme.typography.bodySmall,
-                    color = GraftPalette.onSurfaceVariant,
+                    color = if (supportingError) GraftPalette.error else GraftPalette.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
         }
     }
+}
+
+private sealed interface ClipboardFeedback {
+    data object Sent : ClipboardFeedback
+    data class Failed(val error: UserMessage) : ClipboardFeedback
 }

@@ -10,8 +10,14 @@ import kotlinx.serialization.json.jsonPrimitive
  * Android 10+ blocks background clipboard access, so this class never polls: the UI reads the
  * clipboard and sends on demand, and writes only while the app is in the foreground.
  */
+enum class ClipboardError {
+    EMPTY_TEXT,
+    TOO_LARGE_COPY,
+    TOO_LARGE_SEND,
+}
+
 class ClipboardBridge {
-    private var lastError: String? = null
+    private var lastError: ClipboardError? = null
 
     /** Returns the text to copy, or null when the frame is not a text clipboard update. */
     fun onMessage(envelope: Envelope): String? {
@@ -23,7 +29,7 @@ class ClipboardBridge {
         val body = payload["body"]?.jsonPrimitive?.content ?: return null
 
         if (body.toByteArray(Charsets.UTF_8).size > MAX_BYTES) {
-            lastError = "Clipboard text is larger than 256 KiB and was not copied"
+            lastError = ClipboardError.TOO_LARGE_COPY
             return null
         }
 
@@ -34,11 +40,11 @@ class ClipboardBridge {
     /** Builds an envelope for [text], or null when it is empty or too large to send. */
     fun outgoing(text: String?, now: Long = System.currentTimeMillis()): Envelope? {
         if (text.isNullOrEmpty()) {
-            lastError = "Clipboard has no text to send"
+            lastError = ClipboardError.EMPTY_TEXT
             return null
         }
         if (text.toByteArray(Charsets.UTF_8).size > MAX_BYTES) {
-            lastError = "Clipboard text is larger than 256 KiB and was not sent"
+            lastError = ClipboardError.TOO_LARGE_SEND
             return null
         }
 
@@ -52,7 +58,7 @@ class ClipboardBridge {
         )
     }
 
-    fun error(): String? = lastError
+    fun error(): ClipboardError? = lastError
 
     companion object {
         const val MAX_BYTES = 256 * 1024

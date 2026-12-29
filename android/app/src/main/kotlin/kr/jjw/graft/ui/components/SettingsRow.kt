@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import kr.jjw.graft.ui.theme.GraftIcons
 import kr.jjw.graft.ui.theme.GraftPalette
+import kr.jjw.graft.ui.theme.GraftShapes
+import kr.jjw.graft.ui.theme.GraftSizes
 import kr.jjw.graft.ui.theme.GraftSpacing
 
 /**
@@ -35,7 +37,7 @@ import kr.jjw.graft.ui.theme.GraftSpacing
 @Composable
 fun SettingsRow(
     label: String,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     supporting: String? = null,
     destructive: Boolean = false,
@@ -52,11 +54,12 @@ fun SettingsRow(
         GraftPalette.surfaceVariant
     }
 
+    val interaction = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clickable(onClick = onClick)
+            .heightIn(min = GraftSizes.rowMinHeight)
+            .then(interaction)
             .padding(horizontal = GraftSpacing.l, vertical = GraftSpacing.m),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(GraftSpacing.m),
@@ -65,7 +68,7 @@ fun SettingsRow(
             Box(
                 modifier = Modifier
                     .size(34.dp)
-                    .background(iconContainer, RoundedCornerShape(9.dp)),
+                    .background(iconContainer, GraftShapes.iconTile),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -110,7 +113,7 @@ fun SettingsGroup(modifier: Modifier = Modifier, content: @Composable () -> Unit
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = GraftPalette.surface,
-        shape = RoundedCornerShape(14.dp),
+        shape = GraftShapes.card,
         border = BorderStroke(1.dp, GraftPalette.outline),
     ) {
         Column { content() }
