@@ -7,6 +7,7 @@
   "payload": {
     "deviceId": "android-2b9e41",
     "name": "Galaxy S24",
+    "appVersion": "0.3.0",
     "proto": 1,
     "caps": ["file.transfer", "clipboard.text", "notification.post"]
   }

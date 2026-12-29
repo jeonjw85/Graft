@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kr.jjw.graft.core.Compatibility
 import kr.jjw.graft.core.Envelope
 import kr.jjw.graft.core.PairingOffer
 import kr.jjw.graft.core.identity.DeviceIdentity
@@ -66,6 +67,10 @@ class ConnectionService : Service() {
     private var coordinator: TransferCoordinator? = null
     private var retryAttempt = 0
     private val clipboard = kr.jjw.graft.clipboard.ClipboardBridge()
+    private val appVersion: String by lazy {
+        runCatching { packageManager.getPackageInfo(packageName, 0).versionName }
+            .getOrNull() ?: "0.0.0"
+    }
     private val outgoingTempFiles = java.util.concurrent.ConcurrentHashMap<UInt, File>()
     private val pendingSharedFiles = java.util.concurrent.ConcurrentLinkedQueue<PendingSharedFile>()
     private val pendingSharedText = java.util.concurrent.ConcurrentLinkedQueue<String>()
@@ -360,6 +365,34 @@ class ConnectionService : Service() {
             .apply()
     }
 
+    private fun sendClientHello(sessionClient: GraftClient) {
+        sessionClient.send(
+            ClientHandshake.hello(
+                appVersion = appVersion,
+                deviceId = deviceId(),
+                name = android.os.Build.MODEL,
+            )
+        )
+    }
+
+    private fun helloOkVerdict(envelope: Envelope): Compatibility.Verdict {
+        val payload = envelope.payload as? kotlinx.serialization.json.JsonObject
+        val appVersion = (payload?.get("appVersion") as? JsonPrimitive)?.content
+        val proto = (payload?.get("proto") as? JsonPrimitive)?.content?.toIntOrNull()
+        return Compatibility.checkPeer(
+            appVersion = appVersion,
+            proto = proto,
+            minimumPeerVersion = Compatibility.MIN_MAC_APP_VERSION,
+        )
+    }
+
+    private fun isCompatibilityError(envelope: Envelope): Boolean {
+        if (envelope.type != "error") return false
+        val payload = envelope.payload as? kotlinx.serialization.json.JsonObject
+        val code = (payload?.get("code") as? JsonPrimitive)?.content
+        return code == "app_unsupported" || code == "proto_unsupported"
+    }
+
     /**
      * Runs one connection to completion. Returns [Outcome.STOP] when retrying would be wrong (a pin
      * mismatch means the user must re-pair).
@@ -452,6 +485,7 @@ class ConnectionService : Service() {
         ConnectionRepository.onEvent(ConnectionEvent.Connecting)
         var outcome = Outcome.RETRY
         var closed = false
+        var peerIncompatible = false
         val stallWatch = scope.launch {
             while (true) {
                 delay(5_000)
@@ -464,10 +498,17 @@ class ConnectionService : Service() {
 
         try {
         sessionClient.connect().collect { event ->
-            ConnectionRepository.onEvent(event)
+            if (!(event is ConnectionEvent.Closed && peerIncompatible)) {
+                ConnectionRepository.onEvent(event)
+            }
 
             when (event) {
                 is ConnectionEvent.Message -> {
+                    if (isCompatibilityError(event.envelope)) {
+                        peerIncompatible = true
+                        outcome = Outcome.STOP
+                        sessionClient.close()
+                    }
                     sessionCoordinator.onControl(event.envelope)
 
                     if (event.envelope.type == "clipboard.update") {
@@ -480,21 +521,64 @@ class ConnectionService : Service() {
                             Envelope.create("pong", re = event.envelope.id)
                         )
 
-                        "pair.ok" -> sessionClient.send(ClientHandshake.hello())
+                        "pair.ok" -> sendClientHello(sessionClient)
 
-                        "hello.ok" -> {
-                            retryAttempt = 0
-                            completeManualPairing(prefixTrust, offer)
-                            completePinnedPairing(offer)
-                            // Alerts that arrive while connected must go out immediately.
-                            ConnectionRepository.onPendingNotification = {
+                        "hello.ok" -> when (val verdict = helloOkVerdict(event.envelope)) {
+                            Compatibility.Verdict.Compatible -> {
+                                retryAttempt = 0
+                                completeManualPairing(prefixTrust, offer)
+                                completePinnedPairing(offer)
+                                // Alerts that arrive while connected must go out immediately.
+                                ConnectionRepository.onPendingNotification = {
+                                    flushPendingNotifications(sessionClient)
+                                }
                                 flushPendingNotifications(sessionClient)
+                                flushPendingShares(sessionClient, sessionCoordinator)
+                                registerBatteryMonitor(sessionClient)
+                                stored?.let { ConnectionRepository.onPeerPaired(it.name) }
+                                updateNotification(ConnectionNotice.Connected(stored?.name), connected = true)
                             }
-                            flushPendingNotifications(sessionClient)
-                            flushPendingShares(sessionClient, sessionCoordinator)
-                            registerBatteryMonitor(sessionClient)
-                            stored?.let { ConnectionRepository.onPeerPaired(it.name) }
-                            updateNotification(ConnectionNotice.Connected(stored?.name), connected = true)
+
+                            is Compatibility.Verdict.ProtocolUnsupported -> {
+                                peerIncompatible = true
+                                outcome = Outcome.STOP
+                                ConnectionRepository.onIncompatiblePeer(
+                                    UserMessage.Local(LocalMessage.PROTOCOL_UNSUPPORTED)
+                                )
+                                sessionClient.send(
+                                    Envelope.create(
+                                        "error",
+                                        buildJsonObject {
+                                            put("code", JsonPrimitive("proto_unsupported"))
+                                            put("message", JsonPrimitive("protocol version is not supported"))
+                                        }
+                                    )
+                                )
+                                sessionClient.close()
+                            }
+
+                            is Compatibility.Verdict.PeerTooOld -> {
+                                peerIncompatible = true
+                                outcome = Outcome.STOP
+                                ConnectionRepository.onIncompatiblePeer(
+                                    UserMessage.Local(LocalMessage.MAC_APP_TOO_OLD, verdict.minimum)
+                                )
+                                sessionClient.send(
+                                    Envelope.create(
+                                        "error",
+                                        buildJsonObject {
+                                            put("code", JsonPrimitive("app_unsupported"))
+                                            put(
+                                                "message",
+                                                JsonPrimitive(
+                                                    "Update Graft on your Mac to ${verdict.minimum} or later"
+                                                ),
+                                            )
+                                        }
+                                    )
+                                )
+                                sessionClient.close()
+                            }
                         }
 
                         "device.ring" -> {
@@ -537,12 +621,16 @@ class ConnectionService : Service() {
                 is ConnectionEvent.Secure -> {
                     // TLS is up, so the handshake can start. Without this both sides wait: the Mac
                     // for pair.request, the app for pair.ok.
+                    val paired = hasCompletedPairing(this@ConnectionService)
+                    val deviceId = deviceId()
+                    val name = android.os.Build.MODEL
                     sessionClient.send(
                         ClientHandshake.initial(
-                            paired = hasCompletedPairing(this@ConnectionService),
+                            paired = paired,
                             token = offer.token,
-                            deviceId = deviceId(),
-                            name = android.os.Build.MODEL,
+                            deviceId = deviceId,
+                            name = name,
+                            appVersion = appVersion,
                         )
                     )
                 }
@@ -555,7 +643,7 @@ class ConnectionService : Service() {
 
                 is ConnectionEvent.Closed -> {
                     closed = true
-                    outcome = if (event.reason == TransportCloseReason.PIN_MISMATCH) {
+                    outcome = if (event.reason == TransportCloseReason.PIN_MISMATCH || peerIncompatible) {
                         Outcome.STOP
                     } else {
                         Outcome.RETRY
@@ -581,7 +669,7 @@ class ConnectionService : Service() {
         }
 
         // A flow that ends without a close event still means the socket is gone.
-        if (!closed) outcome = Outcome.RETRY
+        if (!closed && !peerIncompatible) outcome = Outcome.RETRY
         return outcome
     }
 

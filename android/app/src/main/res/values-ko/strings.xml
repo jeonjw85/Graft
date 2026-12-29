@@ -240,4 +240,9 @@
 
     <!-- Badges -->
     <string name="badge_notification_access">알림 접근 권한 필요</string>
+
+    <!-- App compatibility messages -->
+    <string name="message_update_mac">Mac의 Graft를 %1$s 이상으로 업데이트하세요.</string>
+    <string name="message_update_phone">휴대폰의 Graft를 %1$s 이상으로 업데이트하세요.</string>
+    <string name="message_protocol_unsupported">이 Graft 버전은 상대 기기와 호환되지 않습니다. 두 앱을 모두 업데이트하세요.</string>
 </resources>

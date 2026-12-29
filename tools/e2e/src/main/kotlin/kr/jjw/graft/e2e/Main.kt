@@ -117,7 +117,7 @@ fun main(args: Array<String>) {
                                             put("deviceId", "e2e-device")
                                             put("name", "E2E Peer")
                                             put("platform", "android")
-                                            put("appVersion", "0.1.0")
+                                            put("appVersion", kr.jjw.graft.core.Compatibility.MIN_ANDROID_APP_VERSION)
                                             put("proto", 1)
                                             put("caps", kotlinx.serialization.json.JsonArray(emptyList()))
                                         }

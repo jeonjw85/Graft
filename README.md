@@ -75,7 +75,7 @@ Both apps use a dark interface and follow the system language (English or Korean
 4. On Android, scan the QR code. If the camera is unavailable, enter the six-digit code, fingerprint prefix, and Mac IP address instead.
 5. Once paired, use the tabs, Share Sheet, or Quick Settings tile. The app reconnects on its own while the service is running.
 
-Graft uses TLS 1.3 with pinned certificates over the local network. Clipboard and notification contents are not written to disk.
+Graft uses TLS 1.3 with pinned certificates over the local network. Both apps check the minimum supported versions during the handshake; the current compatibility contract is protocol 1 with Graft 0.3.0 or later on macOS and Android. Clipboard and notification contents are not written to disk.
 
 ## Requirements
 

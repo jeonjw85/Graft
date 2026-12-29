@@ -593,6 +593,9 @@ final class GraftService: ObservableObject {
             Task { @MainActor in
                 guard let self, let session = self.sessions[key] else { return }
                 session.handle(envelope: envelope, now: self.clock())
+                if envelope.type == "hello", let error = self.pairingService?.takeHandshakeError() {
+                    self.menuState = MenuState(status: .failed(message: error), peerName: nil)
+                }
 
                 // While a pairing window is open any certificate may complete TLS. Only a peer
                 // the pairing rules actually accepted may touch the clipboard, post a banner, or

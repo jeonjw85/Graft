@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kr.jjw.graft.core.Compatibility
 import kr.jjw.graft.core.Envelope
 import kr.jjw.graft.core.transport.ConnectionEvent
 import kr.jjw.graft.core.transport.TransportCloseReason
@@ -145,6 +146,16 @@ object ConnectionRepository {
         _state.update { it.copy(lastClipboard = text, lastClipboardAt = System.currentTimeMillis()) }
     }
 
+    /** Records a handshake that failed because the apps or protocol versions do not match. */
+    fun onIncompatiblePeer(message: UserMessage) {
+        _state.update {
+            it.copy(
+                status = ConnectionStatus.Failed("Incompatible app version"),
+                lastError = message,
+            )
+        }
+    }
+
     /** Records text the user asked to send, so the screen can show what was last shared. */
     fun onSubmitClipboard(text: String) {
         _state.update { it.copy(lastSentClipboard = text) }
@@ -251,17 +262,22 @@ object ConnectionRepository {
             }
 
             "error" -> {
-                val message = runCatching {
-                    envelope.payload.let { payload ->
-                        (payload as? kotlinx.serialization.json.JsonObject)
-                            ?.get("message")?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
-                    }
-                }.getOrNull()
+                val payload = envelope.payload as? kotlinx.serialization.json.JsonObject
+                val message = (payload?.get("message") as? kotlinx.serialization.json.JsonPrimitive)?.content
+                val code = (payload?.get("code") as? kotlinx.serialization.json.JsonPrimitive)?.content
+                val local = when (code) {
+                    "app_unsupported" -> UserMessage.Local(
+                        LocalMessage.PHONE_APP_TOO_OLD,
+                        Compatibility.MIN_ANDROID_APP_VERSION,
+                    )
+                    "proto_unsupported" -> UserMessage.Local(LocalMessage.PROTOCOL_UNSUPPORTED)
+                    else -> null
+                }
                 val refusal = message ?: "The Mac refused the connection"
                 _state.update {
                     it.copy(
                         status = ConnectionStatus.Failed(refusal),
-                        lastError = message?.let { UserMessage.Remote(it) }
+                        lastError = local ?: message?.let { UserMessage.Remote(it) }
                             ?: UserMessage.Local(LocalMessage.MAC_REFUSED),
                     )
                 }

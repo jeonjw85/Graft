@@ -13,10 +13,23 @@ public final class PairingService: @unchecked Sendable {
 
     /// The peer from the most recently accepted pair.request, so the app can persist its name.
     public private(set) var lastPairedPeer: (fingerprint: String, name: String)?
+
+    /// Set when the paired peer's hello was refused for protocol or app-version incompatibility.
+    private var handshakeError: String?
+
+    /// Takes and clears the last handshake rejection so the app shell can show one error message.
+    public func takeHandshakeError() -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        let error = handshakeError
+        handshakeError = nil
+        return error
+    }
     private var tokens: PairingTokenStore
     private let lock = NSLock()
     private var pairedFingerprints: Set<String>
     private let local: DeviceIdentity
+    private let appVersion: String
 
     /// Fingerprints the server will accept at the TLS layer.
     public var allowedFingerprints: Set<String> {
@@ -25,10 +38,16 @@ public final class PairingService: @unchecked Sendable {
         return pairedFingerprints
     }
 
-    public init(local: DeviceIdentity, paired: Set<String> = [], tokens: PairingTokenStore = PairingTokenStore()) {
+    public init(
+        local: DeviceIdentity,
+        paired: Set<String> = [],
+        tokens: PairingTokenStore = PairingTokenStore(),
+        appVersion: String = Compatibility.currentAppVersion
+    ) {
         self.local = local
         self.pairedFingerprints = paired
         self.tokens = tokens
+        self.appVersion = appVersion
     }
 
     /// Removes a paired phone from the TLS allow list and from the pending-persist record.
@@ -129,7 +148,29 @@ public final class PairingService: @unchecked Sendable {
             return ([errorReply(to: envelope, code: "unpaired", message: "already paired")], true)
 
         case "hello":
-            return ([helloOk(replyTo: envelope)], false)
+            let payload = envelope.payload.objectValue ?? [:]
+            let proto = payload["proto"]?.numberValue.map { Int($0) }
+            let platform = payload["platform"]?.stringValue
+            let peerVersion = payload["appVersion"]?.stringValue
+            switch Compatibility.checkPeer(platform: platform, appVersion: peerVersion, proto: proto) {
+            case .compatible:
+                lock.lock()
+                handshakeError = nil
+                lock.unlock()
+                return ([helloOk(replyTo: envelope)], false)
+            case .protocolUnsupported:
+                let message = "This phone uses an unsupported Graft protocol version."
+                lock.lock()
+                handshakeError = message
+                lock.unlock()
+                return ([errorReply(to: envelope, code: "proto_unsupported", message: message)], true)
+            case .peerTooOld(_, let minimum):
+                let message = "Update Graft on your phone to \(minimum) or later."
+                lock.lock()
+                handshakeError = message
+                lock.unlock()
+                return ([errorReply(to: envelope, code: "app_unsupported", message: message)], true)
+            }
 
         case "ping":
             return ([Envelope(re: envelope.id, type: "pong", payload: .object([:]))], false)
@@ -190,6 +231,7 @@ public final class PairingService: @unchecked Sendable {
             payload: .object([
                 "deviceId": .string(deviceId),
                 "name": .string("Graft Mac"),
+                "appVersion": .string(appVersion),
                 "proto": .number(1),
                 "caps": .array(caps.map { .string($0) })
             ])

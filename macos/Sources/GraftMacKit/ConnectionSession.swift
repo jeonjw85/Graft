@@ -49,6 +49,12 @@ public final class ConnectionSession: @unchecked Sendable {
             send(reply)
         }
 
+        if outcome.close && envelope.type == "hello" && service.isPaired(fingerprint) {
+            // A rejected handshake must not promote the session to ready just because the peer is paired.
+            closeTransport()
+            return []
+        }
+
         var actions: [SessionAction] = []
 
         if envelope.type == "pair.request" {

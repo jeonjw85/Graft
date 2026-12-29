@@ -102,6 +102,7 @@
       "properties": {
         "deviceId": { "$ref": "#/$defs/deviceId" },
         "name": { "$ref": "#/$defs/deviceName" },
+        "appVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
         "proto": { "type": "integer", "minimum": 1 },
         "caps": { "$ref": "#/$defs/caps" }
       }
@@ -466,6 +467,7 @@
         "code": {
           "enum": [
             "proto_unsupported",
+            "app_unsupported",
             "unpaired",
             "unknown_device",
             "pin_mismatch",

@@ -8,9 +8,21 @@ final class PairingServiceTests: XCTestCase {
     private let phone = "phone-fingerprint"
     private let stranger = "stranger-fingerprint"
 
-    private func service(paired: Set<String> = []) throws -> PairingService {
+    private func service(paired: Set<String> = [], appVersion: String = "0.3.0") throws -> PairingService {
         let identity = try DeviceIdentity.loadOrCreate(tag: "kr.jjw.graft.test.pairing.\(UUID().uuidString)")
-        return PairingService(local: identity, paired: paired)
+        return PairingService(local: identity, paired: paired, appVersion: appVersion)
+    }
+
+    private func helloEnvelope(
+        appVersion: String? = "0.3.0",
+        proto: Int? = 1,
+        platform: String? = "android"
+    ) -> Envelope {
+        var payload: [String: JSONValue] = [:]
+        if let appVersion { payload["appVersion"] = .string(appVersion) }
+        if let proto { payload["proto"] = .number(Double(proto)) }
+        if let platform { payload["platform"] = .string(platform) }
+        return Envelope(type: "hello", payload: .object(payload))
     }
 
     func testUnpairedPeerCannotSendHello() throws {
@@ -44,13 +56,56 @@ final class PairingServiceTests: XCTestCase {
         let service = try service(paired: [phone])
 
         let outcome = service.handle(
-            envelope: Envelope(type: "hello", payload: .object([:])),
+            envelope: helloEnvelope(),
             peerFingerprint: phone,
             now: now
         )
 
         XCTAssertEqual(outcome.replies.first?.type, "hello.ok")
+        XCTAssertEqual(outcome.replies.first?.payload.objectValue?["appVersion"]?.stringValue, "0.3.0")
         XCTAssertFalse(outcome.close)
+    }
+
+    func testOldPhoneHelloIsRejected() throws {
+        let service = try service(paired: [phone])
+
+        let outcome = service.handle(
+            envelope: helloEnvelope(appVersion: "0.2.9"),
+            peerFingerprint: phone,
+            now: now
+        )
+
+        XCTAssertEqual(outcome.replies.first?.type, "error")
+        XCTAssertEqual(outcome.replies.first?.payload.objectValue?["code"]?.stringValue, "app_unsupported")
+        XCTAssertTrue(outcome.close)
+        XCTAssertEqual(service.takeHandshakeError(), "Update Graft on your phone to 0.3.0 or later.")
+        XCTAssertNil(service.takeHandshakeError())
+    }
+
+    func testHelloWithoutAppVersionIsRejected() throws {
+        let service = try service(paired: [phone])
+
+        let outcome = service.handle(
+            envelope: helloEnvelope(appVersion: nil),
+            peerFingerprint: phone,
+            now: now
+        )
+
+        XCTAssertEqual(outcome.replies.first?.payload.objectValue?["code"]?.stringValue, "app_unsupported")
+        XCTAssertTrue(outcome.close)
+    }
+
+    func testHelloWithUnsupportedProtocolIsRejected() throws {
+        let service = try service(paired: [phone])
+
+        let outcome = service.handle(
+            envelope: helloEnvelope(proto: 0),
+            peerFingerprint: phone,
+            now: now
+        )
+
+        XCTAssertEqual(outcome.replies.first?.payload.objectValue?["code"]?.stringValue, "proto_unsupported")
+        XCTAssertTrue(outcome.close)
     }
 
     func testPairedPeerGetsPong() throws {

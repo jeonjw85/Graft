@@ -157,7 +157,14 @@ private fun pairRequest(token: String) = Envelope.create(
 
 private fun hello() = Envelope.create(
     type = "hello",
-    payload = buildJsonObject { put("proto", 1) }
+    payload = buildJsonObject {
+        put("deviceId", "transfer-peer")
+        put("name", "Transfer Peer")
+        put("platform", "android")
+        put("appVersion", kr.jjw.graft.core.Compatibility.MIN_ANDROID_APP_VERSION)
+        put("proto", 1)
+        put("caps", kotlinx.serialization.json.JsonArray(emptyList()))
+    }
 )
 
 private fun sha256(file: File): String =

@@ -29,6 +29,8 @@ if [[ "$GRADLE_VERSION" != "$VERSION" || "$PLIST_VERSION" != "$VERSION" ]]; then
   exit 1
 fi
 
+"$ROOT/scripts/check-versions.sh"
+
 echo "==> Android"
 (cd "$ROOT/android" && ./gradlew :app:assembleRelease :app:bundleRelease)
 

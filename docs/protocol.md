@@ -53,6 +53,16 @@ A frame that is not valid UTF-8, contains an unpaired surrogate escape (`\uD800`
 
 If `v` is not `1`, the receiver sends `error{code:"proto_unsupported"}` and closes the connection. Unknown fields in `payload` are ignored. Unknown `type` values are logged and ignored.
 
+During the `hello` / `hello.ok` exchange both sides also check app compatibility using [`protocol/compatibility.json`](../protocol/compatibility.json) as the source of truth:
+
+| Field | Value |
+|---|---|
+| Protocol version | `1` |
+| Minimum macOS app version | `0.3.0` |
+| Minimum Android app version | `0.3.0` |
+
+A peer whose `proto` is below `1` gets `error{code:"proto_unsupported"}`. A peer whose `appVersion` is missing or lower than the minimum for its platform gets `error{code:"app_unsupported"}` with an upgrade message. Both errors close the connection and stop automatic reconnects until the user updates the app or reconnects manually. Newer app versions with the same protocol version remain compatible.
+
 ### 1.3 Payload rules
 
 `payload` is always an object. When a non-object payload is received, the receiver responds with `error{code:"bad_payload"}`, drops that message, and keeps the connection open.
@@ -62,7 +72,7 @@ If `v` is not `1`, the receiver sends `error{code:"proto_unsupported"}` and clos
 | type | Direction | Payload fields |
 |---|---|---|
 | `hello` | Both | `deviceId`, `name`, `platform`, `appVersion`, `proto`, `caps` |
-| `hello.ok` | Both | `deviceId`, `name`, `proto`, `caps` |
+| `hello.ok` | Both | `deviceId`, `name`, `proto`, `caps`, `appVersion` (optional, sent since 0.3.0) |
 | `ping` | Both | none |
 | `pong` | Both | none |
 | `pair.request` | Android -> Mac | `token`, `deviceId`, `name`, `platform` |
@@ -92,6 +102,7 @@ If `v` is not `1`, the receiver sends `error{code:"proto_unsupported"}` and clos
 | `platform` | `"macos"` \| `"android"` | Platform |
 | `appVersion` | string (1-32) | App version (`hello` only) |
 | `proto` | integer >= 1 | Highest protocol version the sender supports |
+| `appVersion` | string (1-32) | App version (`hello`, and `hello.ok` since 0.3.0) |
 | `caps` | string array (<= 32) | Supported capabilities |
 
 `caps` values: `file.transfer`, `clipboard.text`, `notification.post`, `notification.reply`, `notification.dismiss`, `device.status`, `device.ring`.
@@ -170,6 +181,7 @@ A name containing a path separator, a NUL, or a control character is refused out
 | Code | Meaning | Connection |
 |---|---|---|
 | `proto_unsupported` | Unsupported protocol version | Closed |
+| `app_unsupported` | Peer app version is below the compatibility minimum | Closed |
 | `unpaired` | Message not allowed on an unpaired connection | Closed |
 | `unknown_device` | Certificate not in the stored peer list | Closed |
 | `pin_mismatch` | Certificate fingerprint mismatch | Closed |
@@ -203,3 +215,4 @@ A name containing a path separator, a NUL, or a control character is refused out
 - Adding fields within v1 is allowed. Receivers must ignore unknown fields.
 - Removing fields, changing meaning, or changing a type requires a protocol major version bump.
 - A new message type is sent only after negotiating it through `caps`.
+- The minimum supported app versions live in [`protocol/compatibility.json`](../protocol/compatibility.json) and are enforced during the `hello` / `hello.ok` exchange. App versions may move independently as long as both peers meet the minimums for the same protocol version.

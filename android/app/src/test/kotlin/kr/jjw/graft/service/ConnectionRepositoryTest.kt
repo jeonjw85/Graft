@@ -115,6 +115,59 @@ class ConnectionRepositoryTest {
     }
 
     @Test
+    fun `an incompatibility is a local message with the minimum version`() {
+        ConnectionRepository.onIncompatiblePeer(
+            UserMessage.Local(LocalMessage.MAC_APP_TOO_OLD, "0.3.0")
+        )
+
+        assertEquals(
+            UserMessage.Local(LocalMessage.MAC_APP_TOO_OLD, "0.3.0"),
+            ConnectionRepository.state.value.lastError,
+        )
+        assertEquals(ConnectionStatus.Failed("Incompatible app version"), ConnectionRepository.state.value.status)
+    }
+
+    @Test
+    fun `a phone-too-old error from the Mac maps to a local message`() {
+        ConnectionRepository.onEvent(
+            ConnectionEvent.Message(
+                Envelope.create(
+                    "error",
+                    buildJsonObject {
+                        put("code", JsonPrimitive("app_unsupported"))
+                        put("message", JsonPrimitive("Update the phone app"))
+                    },
+                )
+            )
+        )
+
+        assertEquals(
+            UserMessage.Local(LocalMessage.PHONE_APP_TOO_OLD, "0.3.0"),
+            ConnectionRepository.state.value.lastError,
+        )
+    }
+
+    @Test
+    fun `a protocol error from the Mac maps to a local message`() {
+        ConnectionRepository.onEvent(
+            ConnectionEvent.Message(
+                Envelope.create(
+                    "error",
+                    buildJsonObject {
+                        put("code", JsonPrimitive("proto_unsupported"))
+                        put("message", JsonPrimitive("Unsupported protocol"))
+                    },
+                )
+            )
+        )
+
+        assertEquals(
+            UserMessage.Local(LocalMessage.PROTOCOL_UNSUPPORTED),
+            ConnectionRepository.state.value.lastError,
+        )
+    }
+
+    @Test
     fun `a message from the Mac stays remote`() {
         ConnectionRepository.onEvent(
             ConnectionEvent.Message(

@@ -240,4 +240,9 @@
 
     <!-- Badges -->
     <string name="badge_notification_access">Notification access needed</string>
+
+    <!-- App compatibility messages -->
+    <string name="message_update_mac">Update Graft on your Mac to %1$s or later.</string>
+    <string name="message_update_phone">Update Graft on your phone to %1$s or later.</string>
+    <string name="message_protocol_unsupported">This version of Graft is not compatible with the other device. Update both apps.</string>
 </resources>

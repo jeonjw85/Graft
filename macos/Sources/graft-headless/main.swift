@@ -59,7 +59,8 @@ do {
         exit(0)
     }
     let identity = try DeviceIdentity.loadOrCreate(tag: arguments.identityTag)
-    let service = PairingService(local: identity)
+    // The headless binary has no app bundle Info.plist, so advertise the minimum Mac version.
+    let service = PairingService(local: identity, appVersion: Compatibility.minMacAppVersion)
     let authorizer = PeerAuthorizer(
         allowed: { service.allowedFingerprints },
         isPairingOpen: { service.isPairingOpen() }
