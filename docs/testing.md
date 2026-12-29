@@ -136,6 +136,30 @@ is a paired peer. Both sides verify SHA-256 before the file is committed.
 - [ ] A file named `../../evil.sh` is refused with no file written.
 - [ ] A hash mismatch leaves no file behind.
 
+## Android UI and accessibility checks
+
+Run on an Android 10+ phone and, where noted, a tablet/foldable or emulator with a wide display.
+
+- [ ] Onboarding shows the step title, back arrow, and progress bar; system back walks backward one step instead of leaving the app.
+- [ ] Pairing scan screen shows a bordered preview and a centered scan guide; a device with a flash shows the torch toggle and it turns the light on/off.
+- [ ] Camera denial or camera failure expands "Enter values manually" automatically.
+- [ ] Manual pairing fields accept only valid characters/length; Next/Done moves focus and Done submits; each invalid field shows its own error.
+- [ ] Connection tab "Send files to Mac" opens the document picker directly and lands on the Files tab with the transfer visible.
+- [ ] Files tab: the send button is disabled while disconnected and shows a Reconnect action.
+- [ ] Files tab: active transfers show direction, transferred/total size, speed, ETA, and a filename-specific cancel label.
+- [ ] Files tab: filter chips All/Sent/Received filter the recent list and show an empty state when no rows match.
+- [ ] Files tab: received images show thumbnails; non-images fall back to the extension tile.
+- [ ] Files tab: tapping a received/openable recent row opens the file; failed rows show a localized reason.
+- [ ] Alerts tab: a granted access card is not clickable; an off card opens notification access settings.
+- [ ] Alerts tab: "Add apps" opens the searchable bottom sheet; clear-search, selected count, clear-all, and Done work; the keyboard does not hide the list.
+- [ ] Alerts tab shows up to 10 recent alerts and "Clear" removes them.
+- [ ] Settings About row is not clickable/rippled; clipboard "Copied to clipboard" resets after two seconds; battery row opens Graft's app settings.
+- [ ] Phone bottom navigation: Files badge shows the active transfer count; Alerts dot appears while notification access is off.
+- [ ] Width >= 840dp: navigation rail replaces bottom navigation, content stays centered at max 640dp, settings stays readable.
+- [ ] TalkBack: bottom-nav icons are not announced twice; active transfer cancel and Open announce the filename; connection/error changes are announced without reading every percent tick.
+- [ ] Font size at 200%: buttons, file tiles, status card, onboarding cards, and pairing fields do not clip or overlap.
+- [ ] Dark-only surfaces remain consistent across all new cards, sheets, dialogs, and the camera preview container.
+
 ## Background connection and notifications
 
 ```bash
